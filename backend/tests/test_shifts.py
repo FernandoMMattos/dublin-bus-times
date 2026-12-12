@@ -1,9 +1,22 @@
 from datetime import date, time, timedelta
+from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
-from app.shifts import Shift, shift_start
+from app.profiles import Profile, Shift, load_profile
 
+EXAMPLE_PROFILE = Path(__file__).parent.parent / "profiles" / "example.yaml"
+
+@pytest.fixture
+def profile() -> Profile:
+    return Profile.model_validate({
+        "name": "test",
+        "shifts": {
+            "morning": {"default": "07:00", "overrides": {"sunday": "08:00"}},
+            "evening": {"default": "14:00"}
+        }
+    })
 
 @pytest.mark.parametrize(
     "shift, day, expected",
@@ -15,8 +28,8 @@ from app.shifts import Shift, shift_start
         pytest.param(Shift.EVENING, date(2026, 12, 13), time(14, 0), id="evening-sunday"),
     ],
 )
-def test_shift_start_time(shift, day, expected):
-    assert shift_start(shift, day).time() == expected
+def test_shift_start_time(profile, shift, day, expected):
+    assert profile.shifts[shift].start_on(day).time() == expected
 
 
 @pytest.mark.parametrize(
@@ -27,5 +40,27 @@ def test_shift_start_time(shift, day, expected):
         pytest.param(date(2027, 6, 14), timedelta(hours=1), id="summer"),
     ],
 )
-def test_shift_start_uses_dublin_offset(day, expected_offset):
-    assert shift_start(Shift.MORNING, day).utcoffset() == expected_offset
+def test_shift_start_uses_dublin_offset(profile, day, expected_offset):
+    start = profile.shifts[Shift.MORNING].start_on(day)
+    assert start.utcoffset() == expected_offset
+
+
+def test_misspelled_weekday_is_rejected():
+    with pytest.raises(ValidationError):
+        Profile.model_validate(
+            {
+                "name": "test",
+                "shifts": {
+                    "morning": {"default": "07:00", "overrides": {"sundy": "08:00"}},
+                },
+            }
+        )
+
+
+def test_example_profile_file_loads_with_correct_times():
+    profile = load_profile(EXAMPLE_PROFILE)
+
+    morning = profile.shifts[Shift.MORNING]
+    assert morning.default == time(7, 0)
+    assert morning.start_on(date(2026, 12, 13)).time() == time(8, 0)  # Sunday
+    assert profile.shifts[Shift.EVENING].default == time(14, 0)

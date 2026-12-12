@@ -1,0 +1,8 @@
+name: example
+shifts:
+  morning:
+    default: "07:00"
+    overrides:
+      sunday: "08:00"
+  evening:
+    default: "14:00"
