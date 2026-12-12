@@ -3,9 +3,9 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from app.db import get_db
+from app.auth import create_user
+from app.db import get_db, init_db
 from app.main import app
-from app.schedule import init_db
 
 
 @pytest.fixture
@@ -17,7 +17,19 @@ def conn():
 
 
 @pytest.fixture
-def client(conn):
+def test_db(conn):
+    """Point the app at the in-memory test database."""
     app.dependency_overrides[get_db] = lambda: conn
-    yield TestClient(app)
+    yield
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def anon_client(test_db):
+    return TestClient(app)
+
+
+@pytest.fixture
+def client(test_db, conn):
+    token = create_user(conn, "me")
+    return TestClient(app, headers={"Authorization": f"Bearer {token}"})

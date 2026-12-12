@@ -1,0 +1,40 @@
+import hashlib
+import secrets
+import sqlite3
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE
+)"""
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def create_user(conn: sqlite3.Connection, user_id: str) -> str:
+    token = secrets.token_urlsafe(32)
+    with conn:
+        conn.execute(
+            "INSERT INTO users (id, token_hash) VALUES (?, ?)",
+            (user_id, hash_token(token)),
+        )
+        return token
+
+
+def user_for_token(conn: sqlite3.Connection, token: str) -> str | None:
+    row = conn.execute(
+        "SELECT id FROM users WHERE token_hash = ?", (hash_token(token),)
+    ).fetchone()
+    return row[0] if row else None
+
+
+def reset_token(conn: sqlite3.Connection, user_id: str) -> str | None:
+    token = secrets.token_urlsafe(32)
+    with conn:
+        cursor = conn.execute(
+            "UPDATE users SET token_hash = ? WHERE id = ?",
+            (hash_token(token), user_id),
+        )
+    return token if cursor.rowcount == 1 else None

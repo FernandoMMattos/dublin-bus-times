@@ -2,9 +2,14 @@ import os
 import sqlite3
 from collections.abc import Iterator
 
-from app.schedule import init_db
+from app import auth, schedule
 
 DB_PATH = os.environ.get("DB_PATH", "bus_alarm.db")
+
+
+def init_db(conn: sqlite3.Connection) -> None:
+    conn.execute(schedule.SCHEMA)
+    conn.execute(auth.SCHEMA)
 
 
 def get_db() -> Iterator[sqlite3.Connection]:
