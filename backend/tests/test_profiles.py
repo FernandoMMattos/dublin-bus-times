@@ -8,24 +8,38 @@ from app.profiles import Profile, Shift, load_profile
 
 EXAMPLE_PROFILE = Path(__file__).parent.parent / "profiles" / "example.yaml"
 
+
 @pytest.fixture
 def profile() -> Profile:
-    return Profile.model_validate({
-        "name": "test",
-        "shifts": {
-            "morning": {"default": "07:00", "overrides": {"sunday": "08:00"}},
-            "evening": {"default": "14:00"}
+    return Profile.model_validate(
+        {
+            "name": "test",
+            "shifts": {
+                "morning": {"default": "07:00", "overrides": {"sunday": "08:00"}},
+                "evening": {"default": "14:00"},
+            },
         }
-    })
+    )
+
 
 @pytest.mark.parametrize(
     "shift, day, expected",
     [
-        pytest.param(Shift.MORNING, date(2026, 12, 14), time(7, 0), id="morning-weekday"),
-        pytest.param(Shift.MORNING, date(2026, 12, 12), time(7, 0), id="morning-saturday"),
-        pytest.param(Shift.MORNING, date(2026, 12, 13), time(8, 0), id="morning-sunday"),
-        pytest.param(Shift.EVENING, date(2026, 12, 15), time(14, 0), id="evening-weekday"),
-        pytest.param(Shift.EVENING, date(2026, 12, 13), time(14, 0), id="evening-sunday"),
+        pytest.param(
+            Shift.MORNING, date(2026, 12, 14), time(7, 0), id="morning-weekday"
+        ),
+        pytest.param(
+            Shift.MORNING, date(2026, 12, 12), time(7, 0), id="morning-saturday"
+        ),
+        pytest.param(
+            Shift.MORNING, date(2026, 12, 13), time(8, 0), id="morning-sunday"
+        ),
+        pytest.param(
+            Shift.EVENING, date(2026, 12, 15), time(14, 0), id="evening-weekday"
+        ),
+        pytest.param(
+            Shift.EVENING, date(2026, 12, 13), time(14, 0), id="evening-sunday"
+        ),
     ],
 )
 def test_shift_start_time(profile, shift, day, expected):

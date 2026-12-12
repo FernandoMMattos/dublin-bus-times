@@ -8,9 +8,11 @@ from pydantic import BaseModel
 
 DUBLIN = ZoneInfo("Europe/Dublin")
 
+
 class Shift(StrEnum):
     MORNING = "morning"
     EVENING = "evening"
+
 
 class Weekday(StrEnum):
     MONDAY = "monday"
@@ -22,8 +24,9 @@ class Weekday(StrEnum):
     SUNDAY = "sunday"
 
     @classmethod
-    def of(cls, day: date) -> "Weekday":
+    def of(cls, day: date) -> Weekday:
         return list(cls)[day.weekday()]
+
 
 class ShiftTimes(BaseModel):
     default: time
@@ -33,9 +36,11 @@ class ShiftTimes(BaseModel):
         start = self.overrides.get(Weekday.of(day), self.default)
         return datetime.combine(day, start, tzinfo=DUBLIN)
 
+
 class Profile(BaseModel):
     name: str
     shifts: dict[Shift, ShiftTimes]
+
 
 def load_profile(path: Path) -> Profile:
     with path.open(encoding="utf-8") as f:
