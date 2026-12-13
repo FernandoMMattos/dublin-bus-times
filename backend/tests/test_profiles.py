@@ -4,9 +4,19 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.profiles import Profile, Shift, load_profile
+from app.profiles import Journey, Profile, Shift, load_profile
 
 EXAMPLE_PROFILE = Path(__file__).parent.parent / "profiles" / "example.yaml"
+
+JOURNEYS = [
+    {
+        "label": "Bus",
+        "board": "HOME",
+        "alight": "WORK",
+        "minutes_to_stop": 5,
+        "minutes_from_stop": 3,
+    }
+]
 
 
 @pytest.fixture
@@ -18,6 +28,7 @@ def profile() -> Profile:
                 "morning": {"default": "07:00", "overrides": {"sunday": "08:00"}},
                 "evening": {"default": "14:00"},
             },
+            "journeys": JOURNEYS,
         }
     )
 
@@ -67,6 +78,7 @@ def test_misspelled_weekday_is_rejected():
                 "shifts": {
                     "morning": {"default": "07:00", "overrides": {"sundy": "08:00"}},
                 },
+                "journeys": JOURNEYS,
             }
         )
 
@@ -78,3 +90,18 @@ def test_example_profile_file_loads_with_correct_times():
     assert morning.default == time(7, 0)
     assert morning.start_on(date(2026, 12, 13)).time() == time(8, 0)  # Sunday
     assert profile.shifts[Shift.EVENING].default == time(14, 0)
+
+
+def test_profile_needs_at_least_one_jopurney():
+    with pytest.raises(ValidationError):
+        Profile.model_validate({"name": "test", "shifts": {}, "journeys": []})
+
+
+def test_stop_ids_lists_each_stop_once(profile):
+    bus = JOURNEYS[0]
+    luas = {**bus, "label": "Luas", "board": "HOME", "alight": "LUAS_WORK"}
+    profile = profile.model_copy(
+        update={"journeys": [*profile.journeys, Journey(**luas)]}
+    )
+
+    assert profile.stop_ids() == {"HOME", "WORK", "LUAS_WORK"}

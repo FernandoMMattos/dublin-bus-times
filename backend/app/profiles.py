@@ -4,7 +4,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import yaml
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 DUBLIN = ZoneInfo("Europe/Dublin")
 
@@ -37,9 +37,21 @@ class ShiftTimes(BaseModel):
         return datetime.combine(day, start, tzinfo=DUBLIN)
 
 
+class Journey(BaseModel):
+    label: str
+    board: str
+    alight: str
+    minutes_to_stop: int = Field(ge=0)
+    minutes_from_stop: int = Field(ge=0)
+
+
 class Profile(BaseModel):
     name: str
     shifts: dict[Shift, ShiftTimes]
+    journeys: list[Journey] = Field(min_length=1)
+
+    def stop_ids(self) -> set[str]:
+        return {stop for j in self.journeys for stop in (j.board, j.alight)}
 
 
 def load_profile(path: Path) -> Profile:

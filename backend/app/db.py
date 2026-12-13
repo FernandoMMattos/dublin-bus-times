@@ -2,7 +2,7 @@ import os
 import sqlite3
 from collections.abc import Iterator
 
-from app import auth, schedule
+from app import auth, gtfs, schedule
 
 DB_PATH = os.environ.get("DB_PATH", "bus_alarm.db")
 
@@ -10,6 +10,8 @@ DB_PATH = os.environ.get("DB_PATH", "bus_alarm.db")
 def init_db(conn: sqlite3.Connection) -> None:
     conn.execute(schedule.SCHEMA)
     conn.execute(auth.SCHEMA)
+    for statement in gtfs.SCHEMA:
+        conn.execute(statement)
 
 
 def get_db() -> Iterator[sqlite3.Connection]:

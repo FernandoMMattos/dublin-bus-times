@@ -4,7 +4,8 @@ from pathlib import Path
 
 from app.auth import create_user, reset_token
 from app.db import DB_PATH, init_db
-from app.gtfs import find_stops
+from app.gtfs import find_stops, load_feeds
+from app.profiles import load_profile
 
 
 def show_token(user_id: str, token: str) -> None:
@@ -28,6 +29,12 @@ def main() -> None:
     find.add_argument("feed", type=Path)
     find.add_argument("query")
 
+    load = commands.add_parser(
+        "load-gtfs", help="load timetables for a profiles's stops"
+    )
+    load.add_argument("profile", type=Path)
+    load.add_argument("feeds", type=Path, nargs="+")
+
     args = parser.parse_args()
 
     if args.command == "find-stop":
@@ -49,6 +56,13 @@ def main() -> None:
             if token is None:
                 parser.exit(1, f"No user called '{args.user_id}'.\n")
             show_token(args.user_id, token)
+        elif args.command == "load-gtfs":
+            profile = load_profile(args.profile)
+            counts = load_feeds(conn, args.feeds, profile.stop_ids())
+            for feed, trips in counts.items():
+                print(f"{feed}: {trips} trips")
+            if not any(counts.values()):
+                parser.exit(1, "No trips found. Are your profile's stops stops_ids?\n")
     finally:
         conn.close()
 

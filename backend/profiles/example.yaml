@@ -6,3 +6,9 @@ shifts:
       sunday: "08:00"
   evening:
     default: "14:00"
+journeys:
+  - label: Bus
+    board: "000000001"
+    alight: "000000002"
+    minutes_to_stop: 5
+    minutes_from_stop: 3
