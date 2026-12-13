@@ -1,16 +1,47 @@
 import argparse
+import os
 import sqlite3
+from collections import Counter
+from datetime import datetime
 from pathlib import Path
+
+from google.transit.gtfs_realtime_pb2 import FeedMessage, TripDescriptor
 
 from app.auth import create_user, reset_token
 from app.db import DB_PATH, init_db
 from app.gtfs import find_stops, load_feeds
-from app.profiles import load_profile
+from app.live import fetch_trip_updates
+from app.profiles import DUBLIN, Profile, load_profile
 
 
 def show_token(user_id: str, token: str) -> None:
     print(f"Token for {user_id} (shown only once, save it now):")
     print(token)
+
+
+def show_live(conn: sqlite3.Connection, profile: Profile, feed: FeedMessage) -> None:
+    feed_of = {}
+    for (trip_id,) in conn.execute("SELECT trip_id FROM gtfs_trips"):
+        feed_name, _, raw_id = trip_id.partition(":")
+        feed_of[raw_id] = feed_name
+
+    sent = datetime.fromtimestamp(feed.header.timestamp, DUBLIN)
+    print(f"{len(feed.entity)} trips in the feed, sent at {sent:%H:%M:%S}")
+    ours = [e.trip_update for e in feed.entity if e.trip_update.trip.trip_id in feed_of]
+    print(
+        f"{len(ours)} of them serve your stops:",
+        dict(Counter(feed_of[update.trip.trip_id] for update in ours)),
+    )
+
+    stops = profile.stop_ids()
+    for update in ours[:10]:
+        trip = update.trip
+        status = TripDescriptor.ScheduleRelationship.Name(trip.schedule_relationship)
+        print(f"\n{trip.trip_id} starts {trip.start_date} {trip.start_time} {status}")
+        for stop in update.stop_time_update:
+            delay = stop.arrival.delay if stop.HasField("arrival") else "-"
+            mark = "  <- your stop" if stop.stop_id in stops else ""
+            print(f"  #{stop.stop_sequence:>3} {stop.stop_id:<14} delay {delay}{mark}")
 
 
 def main() -> None:
@@ -34,6 +65,11 @@ def main() -> None:
     )
     load.add_argument("profile", type=Path)
     load.add_argument("feeds", type=Path, nargs="+")
+
+    live = commands.add_parser(
+        "live", help="peek at live updates for a profile's trips"
+    )
+    live.add_argument("profile", type=Path)
 
     args = parser.parse_args()
 
@@ -63,6 +99,14 @@ def main() -> None:
                 print(f"{feed}: {trips} trips")
             if not any(counts.values()):
                 parser.exit(1, "No trips found. Are your profile's stops stops_ids?\n")
+        elif args.command == "live":
+            api_key = os.environ.get("NTA_API_KEY")
+            if not api_key:
+                parser.exit(
+                    1,
+                    "NTA_API_KEY is not set. Run with: uv run --env-file .env pythom -m app.cli live profiles/me.yaml\n",
+                )
+            show_live(conn, load_profile(args.profile), fetch_trip_updates(api_key))
     finally:
         conn.close()
 
