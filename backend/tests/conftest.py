@@ -1,10 +1,12 @@
 import sqlite3
+import zipfile
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.auth import create_user
 from app.db import get_db, init_db
+from app.gtfs import load_feeds
 from app.main import app
 
 
@@ -33,3 +35,71 @@ def anon_client(test_db):
 def client(test_db, conn):
     token = create_user(conn, "me")
     return TestClient(app, headers={"Authorization": f"Bearer {token}"})
+
+
+STOPS = (
+    "\ufeffstop_id,stop_code,stop_name,stop_lat,stop_lon\n"
+    "TEST0001,101,Main Street,53.35,-6.26\n"
+    "TEST0002,1010,Upper Main Street,53.36,-6.26\n"
+    'TEST0003,202,"Bridge Road, Northside",53.34,-6.25\n'
+    "LUAS0001,,Harbour Square,53.34,-6.24\n"
+)
+
+STOP_TIMES = (
+    "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+    "T1,06:30:00,06:30:00,HOME,1\n"
+    "T1,06:40:00,06:40:00,MIDDLE,2\n"
+    "T1,06:52:00,06:52:00,WORK,3\n"
+    "T2,25:10:00,25:10:00,HOME,1\n"
+    "T2,25:30:00,25:30:00,WORK,2\n"
+    "T3,07:00:00,07:00:00,ELSEWHERE,1\n"
+    "T3,07:00:00,07:00:00,ELSEWHERE,1\n"
+    "T4,16:00:00,16:00:00,WORK,1\n"
+    "T4,16:20:00,16:20:00,HOME,2\n"
+)
+TRIPS = (
+    "route_id,service_id,trip_id,trip_headsign\n"
+    "R1,WEEKDAYS,T1,City Centre\n"
+    "R1,NIGHTS,T2,City Centre\n"
+    "R1,UNUSED,T3,Somewhere Else\n"
+    "R1,UNUSED,T3,Somewhere Else\n"
+    "R1,WEEKDAYS,T4,Heading Home\n"
+)
+ROUTES = "route_id,route_short_name\nR1,39A\n"
+CALENDAR = (
+    "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,"
+    "start_date,end_date\n"
+    "WEEKDAYS,1,1,1,1,1,0,0,20261201,20270131\n"
+    "NIGHTS,0,0,0,0,0,1,1,20261201,20270131\n"
+    "UNUSED,1,1,1,1,1,1,1,20261201,20270131\n"
+)
+CALENDAR_DATES = (
+    "service_id,date,exception_type\n"
+    "WEEKDAYS,20261225,2\n"
+    "NIGHTS,20261225,1\n"
+    "UNUSED,20261225,1\n"
+)
+FILES = {
+    "stops.txt": STOPS,
+    "stop_times.txt": STOP_TIMES,
+    "trips.txt": TRIPS,
+    "routes.txt": ROUTES,
+    "calendar.txt": CALENDAR,
+    "calendar_dates.txt": CALENDAR_DATES,
+}
+OUR_STOPS = {"HOME", "WORK"}
+
+
+@pytest.fixture
+def feed(tmp_path):
+    path = tmp_path / "feed.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, content in FILES.items():
+            archive.writestr(name, content)
+    return path
+
+
+@pytest.fixture
+def loaded(conn, feed):
+    load_feeds(conn, [feed], OUR_STOPS)
+    return conn

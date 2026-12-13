@@ -1,0 +1,51 @@
+from datetime import datetime
+
+from app.planner import plan
+from app.profiles import DUBLIN, Journey
+
+
+def journey(label="Bus", board="HOME", alight="WORK", to_stop=5, from_stop=3):
+    return Journey(
+        label=label,
+        board=board,
+        alight=alight,
+        minutes_to_stop=to_stop,
+        minutes_from_stop=from_stop,
+    )
+
+
+def monday(hour, minute=0):
+    return datetime(2026, 12, 14, hour, minute, tzinfo=DUBLIN)
+
+
+def test_leave_in_time_for_the_last_trip_that_gets_ypu_there(loaded):
+    result = plan(loaded, [journey()], start=monday(7))
+
+    assert result.departure.departs == monday(6, 30)
+    assert result.leave_at == monday(6, 25)
+
+
+def test_arriving_exatcly_on_time_counts(loaded):
+    result = plan(loaded, [journey()], start=monday(6, 55))
+    assert result.departure.arrives == monday(6, 52)
+
+
+def test_late_trips_from_the_day_before_count(loaded):
+    result = plan(loaded, [journey()], start=monday(2))
+
+    assert result.departure.departs == monday(1, 10)
+    assert result.leave_at == monday(1, 5)
+
+
+def test_trips_hours_before_the_shift_dont_count(loaded):
+    assert plan(loaded, [journey()], start=monday(6, 54)) is None
+
+
+def test_picks_the_journey_that_lets_you_leave_latest(loaded):
+    journeys = [
+        journey("Far", to_stop=15),
+        journey("Wrong way", board="WORK", alight="HOME"),
+        journey("Near", to_stop=5),
+    ]
+
+    assert plan(loaded, journeys, start=monday(7)).journey == "Near"
