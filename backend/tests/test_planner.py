@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import datetime, time
 
-from app.planner import plan
+from app.planner import alarm_time, plan
 from app.profiles import DUBLIN, Journey
 
 
@@ -49,3 +49,7 @@ def test_picks_the_journey_that_lets_you_leave_latest(loaded):
     ]
 
     assert plan(loaded, journeys, start=monday(7)).journey == "Near"
+
+
+def test_alarm_time_rounds_down_to_the_minute():
+    assert alarm_time(monday(6, 38).replace(second=30)) == time(6, 38)

@@ -1,6 +1,6 @@
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 from app.gtfs import Departure, departures
 from app.profiles import Journey
@@ -45,3 +45,7 @@ def plan(
         key=lambda option: option.leave_at,
         default=None,
     )
+
+
+def alarm_time(leave_at: datetime) -> time:
+    return leave_at.time().replace(second=0, microsecond=0)

@@ -1,5 +1,6 @@
 import sqlite3
-from datetime import date, datetime
+from datetime import date, datetime, time
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -8,7 +9,8 @@ from pydantic import BaseModel
 
 from app.auth import user_for_token
 from app.db import get_db
-from app.profiles import DUBLIN
+from app.planner import alarm_time, plan
+from app.profiles import DUBLIN, Profile, Shift, load_profile
 from app.schedule import DayPlan, get_days, save_days
 
 app = FastAPI(title="Dublin Bus Alarm")
@@ -16,6 +18,8 @@ app = FastAPI(title="Dublin Bus Alarm")
 Db = Annotated[sqlite3.Connection, Depends(get_db)]
 
 bearer = HTTPBearer(auto_error=False)
+
+PROFILES_DIR = Path(__file__).resolve().parent.parent / "profiles"
 
 
 def current_user(
@@ -35,8 +39,34 @@ def current_user(
 User = Annotated[str, Depends(current_user)]
 
 
+def current_profile(user: User) -> Profile:
+    path = PROFILES_DIR / f"{user}.yaml"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"no profile for {user}")
+    return load_profile(path)
+
+
+CurrentProfile = Annotated[Profile, Depends(current_profile)]
+
+
 class Schedule(BaseModel):
     days: dict[date, DayPlan]
+
+
+class Trip(BaseModel):
+    journey: str
+    route: str
+    headsign: str
+    departs: datetime
+    arrives: datetime
+
+
+class PlanResponse(BaseModel):
+    day: date
+    slot: Shift
+    message: str
+    leave_at: time | None = None
+    trip: Trip | None = None
 
 
 @app.get("/health")
@@ -60,3 +90,39 @@ def read_schedule(start: date, end: date, db: Db, user: User) -> Schedule:
     if end < start:
         raise HTTPException(status_code=400, detail="end must not be before start")
     return Schedule(days=get_days(db, user, start, end))
+
+
+@app.get("/plan")
+def get_plan(
+    slot: Shift, db: Db, user: User, profile: CurrentProfile, day: date | None = None
+) -> PlanResponse:
+    day = day or datetime.now(DUBLIN).date()
+    if get_days(db, user, day, day).get(day) != DayPlan(slot):
+        return PlanResponse(
+            day=day, slot=slot, message=f"No {slot} shift on {day:%a %d %b}"
+        )
+
+    start = profile.shifts[slot].start_on(day)
+    best = plan(db, profile.journeys, start)
+    if best is None:
+        return PlanResponse(
+            day=day, slot=slot, message=f"No trip gets you to work by {start:%H:%M}"
+        )
+
+    trip = best.departure
+    return PlanResponse(
+        day=day,
+        slot=slot,
+        message=(
+            f"Leave at {best.leave_at:%H:%M} for the {trip.route} "
+            f"at {trip.departs:%H:%M} ({best.journey})"
+        ),
+        leave_at=alarm_time(best.leave_at),
+        trip=Trip(
+            journey=best.journey,
+            route=trip.route,
+            headsign=trip.headsign,
+            departs=trip.departs,
+            arrives=trip.arrives,
+        ),
+    )
