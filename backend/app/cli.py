@@ -34,14 +34,27 @@ def show_live(conn: sqlite3.Connection, profile: Profile, feed: FeedMessage) -> 
     )
 
     stops = profile.stop_ids()
-    for update in ours[:10]:
-        trip = update.trip
-        status = TripDescriptor.ScheduleRelationship.Name(trip.schedule_relationship)
-        print(f"\n{trip.trip_id} starts {trip.start_date} {trip.start_time} {status}")
-        for stop in update.stop_time_update:
-            delay = stop.arrival.delay if stop.HasField("arrival") else "-"
-            mark = "  <- your stop" if stop.stop_id in stops else ""
-            print(f"  #{stop.stop_sequence:>3} {stop.stop_id:<14} delay {delay}{mark}")
+    for feed_name in sorted({feed_of[u.trip.trip_id] for u in ours}):
+        print(f"\n===== {feed_name} =====")
+        newest = [u for u in ours if feed_of[u.trip.trip_id] == feed_name][-5:]
+        for update in newest:
+            trip = update.trip
+            status = TripDescriptor.ScheduleRelationship.Name(
+                trip.schedule_relationship
+            )
+            if update.HasField("timestamp"):
+                age = f"updated {(feed.header.timestamp - update.timestamp) // 60} min ago"
+            else:
+                age = "no timestamp"
+            print(
+                f"\n{trip.trip_id} starts {trip.start_date} {trip.start_time} {status}, {age}"
+            )
+            for stop in update.stop_time_update:
+                delay = stop.arrival.delay if stop.HasField("arrival") else "-"
+                mark = "  <- your stop" if stop.stop_id in stops else ""
+                print(
+                    f"  #{stop.stop_sequence:>3} {stop.stop_id:<14} delay {delay}{mark}"
+                )
 
 
 def main() -> None:
@@ -104,7 +117,7 @@ def main() -> None:
             if not api_key:
                 parser.exit(
                     1,
-                    "NTA_API_KEY is not set. Run with: uv run --env-file .env pythom -m app.cli live profiles/me.yaml\n",
+                    "NTA_API_KEY is not set. Run with: uv run --env-file .env python -m app.cli live profiles/me.yaml\n",
                 )
             show_live(conn, load_profile(args.profile), fetch_trip_updates(api_key))
     finally:
