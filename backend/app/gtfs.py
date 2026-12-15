@@ -170,6 +170,9 @@ def services_on(conn: sqlite3.Connection, day: date) -> set[str]:
 
 @dataclass(frozen=True)
 class Departure:
+    trip_id: str
+    board_seq: int
+    alight_seq: int
     route: str
     headsign: str
     departs: datetime
@@ -189,7 +192,7 @@ def departures(
     marks = ", ".join("?" for _ in services)
     rows = conn.execute(
         f"""
-        SELECT t.route, t.headsign, b.departure, a.arrival
+        SELECT b.trip_id, b.stop_sequence, a.stop_sequence, t.route, t.headsign, b.departure, a.arrival
         FROM gtfs_stop_times AS b
         JOIN gtfs_stop_times AS a
         ON a.trip_id = b.trip_id AND a.stop_sequence > b.stop_sequence
@@ -200,6 +203,14 @@ def departures(
         [board, alight, *services],
     ).fetchall()
     return [
-        Departure(route, headsign, service_time(day, dep), service_time(day, arr))
-        for route, headsign, dep, arr in rows
+        Departure(
+            trip_id=trip_id.partition(":")[2],
+            board_seq=board_seq,
+            alight_seq=alight_seq,
+            route=route,
+            headsign=headsign,
+            departs=service_time(day, dep),
+            arrives=service_time(day, arr),
+        )
+        for trip_id, board_seq, alight_seq, route, headsign, dep, arr in rows
     ]

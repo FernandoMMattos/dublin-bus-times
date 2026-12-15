@@ -4,13 +4,14 @@ from app.planner import alarm_time, plan
 from app.profiles import DUBLIN, Journey
 
 
-def journey(label="Bus", board="HOME", alight="WORK", to_stop=5, from_stop=3):
+def journey(label="Bus", board="HOME", alight="WORK", to_stop=5, from_stop=3, buffer=0):
     return Journey(
         label=label,
         board=board,
         alight=alight,
         minutes_to_stop=to_stop,
         minutes_from_stop=from_stop,
+        buffer_minutes=buffer,
     )
 
 
@@ -53,3 +54,8 @@ def test_picks_the_journey_that_lets_you_leave_latest(loaded):
 
 def test_alarm_time_rounds_down_to_the_minute():
     assert alarm_time(monday(6, 38).replace(second=30)) == time(6, 38)
+
+
+def test_buffer_mover_the_deadline_earlier(loaded):
+    assert plan(loaded, [journey(buffer=5)], start=monday(7)) is not None
+    assert plan(loaded, [journey(buffer=6)], start=monday(7)) is None

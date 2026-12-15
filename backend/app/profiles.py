@@ -43,6 +43,7 @@ class Journey(BaseModel):
     alight: str
     minutes_to_stop: int = Field(ge=0)
     minutes_from_stop: int = Field(ge=0)
+    buffer_minutes: int = Field(default=0, ge=0)
 
 
 class Profile(BaseModel):

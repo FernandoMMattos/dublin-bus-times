@@ -166,6 +166,9 @@ def test_service_time(day, value, expected):
 def test_departures_on_a_weekday(loaded):
     assert departures(loaded, "HOME", "WORK", date(2026, 12, 14)) == [
         Departure(
+            trip_id="T1",
+            board_seq=1,
+            alight_seq=3,
             route="39A",
             headsign="City Centre",
             departs=datetime(2026, 12, 14, 6, 30, tzinfo=DUBLIN),

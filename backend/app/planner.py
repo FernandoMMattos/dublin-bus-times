@@ -18,7 +18,9 @@ class Plan:
 def latest_departure(
     conn: sqlite3.Connection, journey: Journey, start: datetime
 ) -> Plan | None:
-    deadline = start - timedelta(minutes=journey.minutes_from_stop)
+    deadline = start - timedelta(
+        minutes=journey.minutes_from_stop + journey.buffer_minutes
+    )
     day = start.date()
     candidates = [
         trip
