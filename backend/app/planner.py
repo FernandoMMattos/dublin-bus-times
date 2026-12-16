@@ -1,8 +1,9 @@
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, time, timedelta
 
 from app.gtfs import Departure, departures
+from app.live import LiveTrip
 from app.profiles import Journey
 
 MAX_JOURNEY = timedelta(hours=3)
@@ -15,18 +16,41 @@ class Plan:
     departure: Departure
 
 
+def adjust(departure: Departure, live: LiveTrip | None) -> Departure | None:
+    if live is None:
+        return departure
+    if live.cancelled:
+        return None
+    departs = departure.departs + timedelta(seconds=live.delay_at(departure.board_seq))
+    arrives = departure.arrives + timedelta(seconds=live.delay_at(departure.alight_seq))
+    return replace(
+        departure,
+        departs=min(departure.departs, departs),
+        arrives=max(departure.arrives, arrives),
+    )
+
+
 def latest_departure(
-    conn: sqlite3.Connection, journey: Journey, start: datetime
+    conn: sqlite3.Connection,
+    journey: Journey,
+    start: datetime,
+    live: dict[str, LiveTrip],
 ) -> Plan | None:
     deadline = start - timedelta(
         minutes=journey.minutes_from_stop + journey.buffer_minutes
     )
     day = start.date()
-    candidates = [
-        trip
+    trips = (
+        adjust(trip, live.get(trip.trip_id))
         for service_day in (day - timedelta(days=1), day)
         for trip in departures(conn, journey.board, journey.alight, service_day)
-        if start - MAX_JOURNEY <= trip.departs and trip.arrives <= deadline
+    )
+    candidates = [
+        trip
+        for trip in trips
+        if trip is not None
+        and start - MAX_JOURNEY <= trip.departs
+        and trip.arrives <= deadline
     ]
     if not candidates:
         return None
@@ -39,9 +63,16 @@ def latest_departure(
 
 
 def plan(
-    conn: sqlite3.Connection, journeys: list[Journey], start: datetime
+    conn: sqlite3.Connection,
+    journeys: list[Journey],
+    start: datetime,
+    live: dict[str, LiveTrip] | None = None,
 ) -> Plan | None:
-    options = [latest_departure(conn, journey, start) for journey in journeys]
+    live = live or {}
+    options = [
+        latest_departure(conn, journey, start, live if journey.live else {})
+        for journey in journeys
+    ]
     return max(
         (option for option in options if option is not None),
         key=lambda option: option.leave_at,

@@ -1,7 +1,62 @@
+import httpx
 import pytest
 from google.transit.gtfs_realtime_pb2 import FeedMessage, TripDescriptor, TripUpdate
 
-from app.live import read_feed
+from app.live import LiveFeed, read_feed
+
+
+class FakeClock:
+    def __init__(self, error=None):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+class FakeFetch:
+    def __init__(self, error=None):
+        self.calls = 0
+        self.error = error
+
+    def __call__(self):
+        self.calls += 1
+        if self.error:
+            raise self.error
+        return feed_of(update("T1", (5, 300)))
+
+
+def test_live_feed_returns_the_trips():
+    assert LiveFeed(FakeFetch()).trips()["T1"].delay_at(5) == 300
+
+
+def test_feed_is_fetched_at_most_once_a_minute():
+    clock, fetch = FakeClock(), FakeFetch()
+    live = LiveFeed(fetch, clock=clock)
+
+    live.trips()
+    clock.now = 59
+    live.trips()
+    assert fetch.calls == 1
+
+    clock.now = 60
+    live.trips()
+    assert fetch.calls == 2
+
+
+def test_a_failing_feed_means_no_live_data():
+    live = LiveFeed(FakeFetch(error=httpx.ConnectError("no network")))
+    assert live.trips() is None
+
+
+def test_failures_are_not_retried_within_a_minute():
+    fetch = FakeFetch(error=httpx.ConnectError("no network"))
+    live = LiveFeed(fetch, clock=FakeClock())
+
+    live.trips()
+    live.trips()
+
+    assert fetch.calls == 1
+
 
 NOW = 1_800_000_000
 

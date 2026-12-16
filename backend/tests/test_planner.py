@@ -1,10 +1,19 @@
 from datetime import datetime, time
 
+from app.live import LiveTrip
 from app.planner import alarm_time, plan
 from app.profiles import DUBLIN, Journey
 
 
-def journey(label="Bus", board="HOME", alight="WORK", to_stop=5, from_stop=3, buffer=0):
+def journey(
+    label="Bus",
+    board="HOME",
+    alight="WORK",
+    to_stop=5,
+    from_stop=3,
+    buffer=0,
+    live=True,
+):
     return Journey(
         label=label,
         board=board,
@@ -12,6 +21,7 @@ def journey(label="Bus", board="HOME", alight="WORK", to_stop=5, from_stop=3, bu
         minutes_to_stop=to_stop,
         minutes_from_stop=from_stop,
         buffer_minutes=buffer,
+        live=live,
     )
 
 
@@ -59,3 +69,38 @@ def test_alarm_time_rounds_down_to_the_minute():
 def test_buffer_mover_the_deadline_earlier(loaded):
     assert plan(loaded, [journey(buffer=5)], start=monday(7)) is not None
     assert plan(loaded, [journey(buffer=6)], start=monday(7)) is None
+
+
+def running(*delays):
+    return {"T1": LiveTrip(cancelled=False, delays=delays)}
+
+
+def test_cancelled_trips_are_skipped(loaded):
+    live = {"T1": LiveTrip(cancelled=True, delays=())}
+    assert plan(loaded, [journey()], start=monday(7), live=live) is None
+
+
+def test_a_late_bus_can_make_you_late(loaded):
+    live = running((1, 6 * 60))
+    assert plan(loaded, [journey()], start=monday(7), live=live) is None
+
+
+def test_a_late_bus_let_you_sleep_longer(loaded):
+    result = plan(loaded, [journey()], start=monday(7), live=running((1, 2 * 60)))
+
+    assert result.leave_at == monday(6, 25)
+    assert result.departure.arrives == monday(6, 54)
+
+
+def test_an_early_bus_means_leaving_earlier(loaded):
+    result = plan(loaded, [journey()], start=monday(7), live=running((1, -2 * 60)))
+
+    assert result.leave_at == monday(6, 23)
+    assert result.departure.arrives == monday(6, 52)
+
+
+def test_journeys_without_live_data_use_the_timetable(loaded):
+    live = {"T1": LiveTrip(cancelled=True, delays=())}
+    result = plan(loaded, [journey(live=False)], start=monday(7), live=live)
+
+    assert result.leave_at == monday(6, 25)

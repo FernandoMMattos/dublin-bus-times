@@ -1,5 +1,7 @@
+import os
 import sqlite3
 from datetime import date, datetime, time
+from functools import cache
 from pathlib import Path
 from typing import Annotated
 
@@ -9,6 +11,7 @@ from pydantic import BaseModel
 
 from app.auth import user_for_token
 from app.db import get_db
+from app.live import LiveFeed, fetch_trip_updates
 from app.planner import alarm_time, plan
 from app.profiles import DUBLIN, Profile, Shift, load_profile
 from app.schedule import DayPlan, get_days, save_days
@@ -19,7 +22,9 @@ Db = Annotated[sqlite3.Connection, Depends(get_db)]
 
 bearer = HTTPBearer(auto_error=False)
 
-PROFILES_DIR = Path(__file__).resolve().parent.parent / "profiles"
+PROFILES_DIR = Path(
+    os.environ.get("PROFILES_DIR", Path(__file__).resolve().parent.parent / "profiles")
+)
 
 
 def current_user(
@@ -34,6 +39,17 @@ def current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user_id
+
+
+@cache
+def get_live() -> LiveFeed | None:
+    api_key = os.environ.get("NTA_API_KEY")
+    if not api_key:
+        return None
+    return LiveFeed(lambda: fetch_trip_updates(api_key))
+
+
+Live = Annotated[LiveFeed | None, Depends(get_live)]
 
 
 User = Annotated[str, Depends(current_user)]
@@ -94,7 +110,12 @@ def read_schedule(start: date, end: date, db: Db, user: User) -> Schedule:
 
 @app.get("/plan")
 def get_plan(
-    slot: Shift, db: Db, user: User, profile: CurrentProfile, day: date | None = None
+    slot: Shift,
+    db: Db,
+    user: User,
+    profile: CurrentProfile,
+    live: Live,
+    day: date | None = None,
 ) -> PlanResponse:
     day = day or datetime.now(DUBLIN).date()
     if get_days(db, user, day, day).get(day) != DayPlan(slot):
@@ -102,11 +123,15 @@ def get_plan(
             day=day, slot=slot, message=f"No {slot} shift on {day:%a %d %b}"
         )
 
+    trips = live.trips() if live is not None else None
+    note = "" if trips is not None else " [timetable only: live data unavailable]"
     start = profile.shifts[slot].start_on(day)
-    best = plan(db, profile.journeys, start)
+    best = plan(db, profile.journeys, start, trips)
     if best is None:
         return PlanResponse(
-            day=day, slot=slot, message=f"No trip gets you to work by {start:%H:%M}"
+            day=day,
+            slot=slot,
+            message=f"No trip gets you to work by {start:%H:%M}{note}",
         )
 
     trip = best.departure
@@ -115,7 +140,7 @@ def get_plan(
         slot=slot,
         message=(
             f"Leave at {best.leave_at:%H:%M} for the {trip.route} "
-            f"at {trip.departs:%H:%M} ({best.journey})"
+            f"at {trip.departs:%H:%M} ({best.journey}){note}"
         ),
         leave_at=alarm_time(best.leave_at),
         trip=Trip(

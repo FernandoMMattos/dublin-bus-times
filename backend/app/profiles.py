@@ -44,6 +44,7 @@ class Journey(BaseModel):
     minutes_to_stop: int = Field(ge=0)
     minutes_from_stop: int = Field(ge=0)
     buffer_minutes: int = Field(default=0, ge=0)
+    live: bool = True
 
 
 class Profile(BaseModel):

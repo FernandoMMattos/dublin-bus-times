@@ -1,8 +1,11 @@
 from datetime import time
 
+import httpx
 import pytest
+from google.transit.gtfs_realtime_pb2 import FeedMessage, TripDescriptor
 
-from app.main import app, current_profile
+from app.live import LiveFeed
+from app.main import app, current_profile, get_live
 from app.profiles import Journey, Profile, Shift, ShiftTimes
 
 PROFILE = Profile(
@@ -27,6 +30,7 @@ MONDAY = "2026-12-14"
 @pytest.fixture
 def planner(client, loaded):
     app.dependency_overrides[current_profile] = lambda: PROFILE
+    app.dependency_overrides[get_live] = lambda: LiveFeed(FeedMessage)
     return client
 
 
@@ -84,3 +88,45 @@ def test_missing_profile_is_a_404(client, monkeypatch, tmp_path):
 
     assert response.status_code == 404
     assert response.json() == {"detail": "no profile for me"}
+
+
+def cancelled(trip_id):
+    feed = FeedMessage()
+    trip = feed.entity.add(id="1").trip_update.trip
+    trip.trip_id = trip_id
+    trip.schedule_relationship = TripDescriptor.CANCELED
+    return feed
+
+
+def broken_feed():
+    raise httpx.ConnectError("no network")
+
+
+def test_cancelled_trip_is_not_planned(planner):
+    planner.put("/schedule", json={"days": {MONDAY: "morning"}})
+    app.dependency_overrides[get_live] = lambda: LiveFeed(lambda: cancelled("T1"))
+
+    body = get_plan(planner, "morning").json()
+
+    assert body["leave_at"] is None
+    assert body["message"] == "No trip gets you to work by 07:00"
+
+
+@pytest.mark.parametrize(
+    "live",
+    [
+        pytest.param(lambda: None, id="no-api-key"),
+        pytest.param(lambda: LiveFeed(broken_feed), id="feed-down"),
+    ],
+)
+def test_falls_back_to_the_timetable(planner, live):
+    planner.put("/schedule", json={"days": {MONDAY: "morning"}})
+    app.dependency_overrides[get_live] = live
+
+    body = get_plan(planner, "morning").json()
+
+    assert body["leave_at"] == "06:25:00"
+    assert body["message"] == (
+        "Leave at 06:25 for the 39A at 06:30 (Bus)"
+        " [timetable only: live data unavailable]"
+    )

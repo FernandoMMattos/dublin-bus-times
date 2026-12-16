@@ -1,3 +1,7 @@
+import logging
+import threading
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import httpx
@@ -6,6 +10,9 @@ from google.transit.gtfs_realtime_pb2 import FeedMessage, TripDescriptor, TripUp
 TRIP_UPDATES_URL = "https://api.nationaltransport.ie/gtfsr/v2/TripUpdates"
 MAX_AGE = 10 * 60
 NOISE = 60
+CACHE_SECONDS = 60
+
+logger = logging.getLogger(__name__)
 
 
 def fetch_trip_updates(api_key: str) -> FeedMessage:
@@ -58,3 +65,28 @@ def _delay(stop: TripUpdate.StopTimeEvent) -> int | None:
         if event.HasField("delay"):
             return event.delay
     return None
+
+
+class LiveFeed:
+    def __init__(
+        self,
+        fetch: Callable[[], FeedMessage],
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._fetch = fetch
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._checked_at: float | None = None
+        self._trips: dict[str, LiveTrip] | None = None
+
+    def trips(self) -> dict[str, LiveTrip] | None:
+        with self._lock:
+            now = self._clock()
+            if self._checked_at is None or now - self._checked_at >= CACHE_SECONDS:
+                self._checked_at = now
+                try:
+                    self._trips = read_feed(self._fetch())
+                except Exception:
+                    logger.exception("live feed unavailable, using the timetable")
+                    self._trips = None
+            return self._trips
