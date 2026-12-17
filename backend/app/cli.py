@@ -130,16 +130,17 @@ def main() -> None:
                 )
             show_counts(counts)
         elif args.command == "refresh-gtfs":
-            with httpx.Client(timeout=60, follow_redirects=True) as client:
-                counts = refresh_feeds(
-                    conn, client, args.profiles_dir, args.gtfs_dir, force=args.force
-                )
+            try:
+                with httpx.Client(timeout=60, follow_redirects=True) as client:
+                    counts = refresh_feeds(
+                        conn, client, args.profiles_dir, args.gtfs_dir, force=args.force
+                    )
+            except NoTripsError:
+                parser.exit(1, "No trips found, old timetable kept. Check your profile's stop IDS.\n")
             if counts is None:
                 print("Timetables unchanged, nothing to load.")
             else:
                 show_counts(counts)
-            if not any(counts.values()):
-                parser.exit(1, "No trips found. Are your profile's stops stops_ids?\n")
         elif args.command == "live":
             api_key = os.environ.get("NTA_API_KEY")
             if not api_key:
