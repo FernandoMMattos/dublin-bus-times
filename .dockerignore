@@ -1,0 +1,13 @@
+# Everything is excluded unless allowed below
+*
+!backend/app
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/.python-version
+!frontend
+
+# Never wanted, even inside the allowed folders
+frontend/node_modules
+frontend/dist
+**/__pycache__
+**/.env*

@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from app.auth import user_for_token
 from app.db import DB_PATH, get_db, init_db
+from app.frontend import frontend_router
 from app.live import LiveFeed, fetch_trip_updates
 from app.planner import alarm_time, plan
 from app.profiles import DUBLIN, Profile, Shift, load_profile
@@ -30,6 +31,7 @@ PROFILES_DIR = Path(
     os.environ.get("PROFILES_DIR", Path(__file__).resolve().parent.parent / "profiles")
 )
 GTFS_DIR = os.environ.get("GTFS_DIR")
+FRONTEND_DIR = os.environ.get("FRONTEND_DIR")
 
 
 def refresh_timetables() -> None:
@@ -192,3 +194,7 @@ def get_plan(
             arrives=trip.arrives,
         ),
     )
+
+
+if FRONTEND_DIR:
+    app.include_router(frontend_router(FRONTEND_DIR))
