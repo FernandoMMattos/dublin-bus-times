@@ -1,0 +1,124 @@
+# Dublin Bus Alarm
+
+Sets my iPhone alarm for the latest bus or Luas that still gets me to work on time.
+
+I work shifts, so the bus I need changes from day to day. I choose my shifts for the week in a small web app. Before each shift, my phone asks the server when to leave and sets an alarm for that minute, using timetables and live delays.
+
+<p align="center">
+  <img src="docs/screenshot.png" width="640" alt="The week planner in light and dark mode, with Morning, Evening or Off for each day">
+</p>
+
+## How it works
+
+```mermaid
+flowchart LR
+    Planner["Week planner<br/>React + TypeScript"] -- shifts --> API
+    Timetable["Timetables<br/>GTFS, every night"] --> API
+    Live["Live delays<br/>GTFS-Realtime"] --> API
+    API["FastAPI + SQLite<br/>on Fly.io"] -- "leave at 12:52" --> Shortcut["iOS Shortcut"]
+    Shortcut --> Alarm["iPhone alarm"]
+```
+
+For a 14:00 shift, `GET /plan?slot=evening` returns:
+
+```json
+{
+  "day": "2026-12-18",
+  "slot": "evening",
+  "message": "Leave at 12:52 for the 16 at 13:00 (Bus)",
+  "leave_at": "12:52:00",
+  "trip": {
+    "journey": "Bus",
+    "route": "16",
+    "headsign": "Dublin Airport",
+    "departs": "2026-12-18T13:00:15Z",
+    "arrives": "2026-12-18T13:51:15Z"
+  }
+}
+```
+
+The planner compares every journey in my profile, allows for the walk at both ends, and picks the one that lets me leave latest.
+
+## Design decisions
+
+- **A wrong alarm is worse than an early one.** If a bus is running early, the alarm moves earlier. If it's running late, the alarm stays put, because the bus may catch up. The later arrival still counts when checking I'd be on time.
+- **It keeps working without live data.** If the live feed is down, the plan uses the timetable and says so in the message. If a nightly timetable update fails, the old timetable stays in place.
+- **GTFS times aren't clock times.** A trip at `25:10` belongs to the day before, and times are counted from noon minus 12 hours, so they stay correct when the clocks change.
+- **One small server.** FastAPI serves both the API and the built React app, so there's no CORS and only one thing to deploy. Only trips that use my stops are stored, which keeps the database small.
+- **Private by default.** Only hashes of access tokens are stored, a Content Security Policy limits the page to its own scripts, and my real stops never enter the repo.
+
+## Tech
+
+| Part | Built with |
+|---|---|
+| Backend | Python 3.14, FastAPI, Pydantic, SQLite, uv, pytest, Ruff |
+| Frontend | React 19, TypeScript, Vite, CSS Modules, Vitest, oxlint, Prettier |
+| Hosting | Multi-stage Docker build on Fly.io |
+| Phone | iOS Shortcuts automations |
+
+```
+backend/
+  app/        API, trip planner, GTFS reader, live feed, nightly refresh, admin commands
+  profiles/   stops, walking times and shift times (see example.yaml)
+  tests/
+frontend/
+  src/        api/, components/, hooks/, lib/
+Dockerfile    builds the frontend, then the server image
+fly.toml
+```
+
+## Run it locally
+
+You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/).
+
+**1. Get the timetables.** Download [Dublin Bus](https://www.transportforireland.ie/transitData/Data/GTFS_Dublin_Bus.zip) and [Luas](https://www.transportforireland.ie/transitData/Data/GTFS_LUAS.zip) into `backend/data/`, without unzipping them.
+
+**2. Set up your journey.** In `backend/`:
+
+```sh
+uv sync
+cp profiles/example.yaml profiles/me.yaml
+uv run python -m app.cli find-stop data/GTFS_Dublin_Bus.zip "o'connell"
+```
+
+Put the stop IDs you find into `profiles/me.yaml`, then load the trips that use them and create your user:
+
+```sh
+uv run python -m app.cli load-gtfs profiles/me.yaml data/GTFS_Dublin_Bus.zip data/GTFS_LUAS.zip
+uv run python -m app.cli create-user me
+```
+
+`create-user` prints your access token once, so save it.
+
+**3. Start the API.** Still in `backend/`:
+
+```sh
+uv run fastapi dev app/main.py
+```
+
+For live delays, get a free API key from the [NTA developer portal](https://developer.nationaltransport.ie/), put `NTA_API_KEY=your-key` in `backend/.env`, and start it with `uv run --env-file .env fastapi dev app/main.py`.
+
+**4. Start the web app.** In `frontend/`:
+
+```sh
+npm install
+npm run dev
+```
+
+Open http://localhost:5173 and sign in with your token. The API docs are at http://127.0.0.1:8000/docs.
+
+### Tests
+
+```sh
+uv run pytest     # in backend/
+npx vitest run    # in frontend/
+```
+
+## What's next
+
+- A push notification if my bus is cancelled or the plan changes after the alarm is set
+- Accounts, so coworkers can use it with their own stops and shifts
+
+## Data
+
+Timetables and live data come from the [National Transport Authority](https://www.transportforireland.ie/transitData/PT_Data.html), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This project isn't affiliated with the NTA, Dublin Bus or Luas.
