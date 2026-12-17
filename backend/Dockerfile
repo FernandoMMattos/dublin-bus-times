@@ -14,7 +14,8 @@ COPY app ./app
 
 ENV PATH="/app/.venv/bin:$PATH" \
     DB_PATH=/data/bus_alarm.db \
-    PROFILES_DIR=/data/profiles
+    PROFILES_DIR=/data/profiles \
+    GTFS_DIR=/data/gtfs
 
 EXPOSE 8000
 CMD ["fastapi", "run", "app/main.py", "--port", "8000"]

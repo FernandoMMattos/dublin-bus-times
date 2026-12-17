@@ -4,6 +4,7 @@ import pytest
 
 from app.gtfs import (
     Departure,
+    NoTripsError,
     departures,
     find_stops,
     load_feeds,
@@ -189,3 +190,11 @@ def test_late_trips_run_into_the_next_morning(loaded):
 
 def test_no_departures_when_nothing_runs(loaded):
     assert departures(loaded, "HOME", "WORK", date(2027, 2, 1)) == []
+
+
+def test_feed_without_our_stops_keeps_old_timetable(loaded, feed):
+    with pytest.raises(NoTripsError):
+        load_feeds(loaded, [feed], {"SOWHERE_ELSE"})
+
+    (count,) = loaded.execute("SELECT COUNT(*) FROM gtfs_stop_times").fetchone()
+    assert count == 6

@@ -1,30 +1,71 @@
+import logging
 import os
 import sqlite3
+import threading
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from datetime import date, datetime, time
 from functools import cache
 from pathlib import Path
 from typing import Annotated
 
+import httpx
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
 from app.auth import user_for_token
-from app.db import get_db
+from app.db import DB_PATH, get_db, init_db
 from app.live import LiveFeed, fetch_trip_updates
 from app.planner import alarm_time, plan
 from app.profiles import DUBLIN, Profile, Shift, load_profile
+from app.refresh import REFRESH_AT, refresh_feeds, refresh_nightly
 from app.schedule import DayPlan, get_days, save_days
 
-app = FastAPI(title="Dublin Bus Alarm")
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+logger = logging.getLogger(__name__)
 
-Db = Annotated[sqlite3.Connection, Depends(get_db)]
-
-bearer = HTTPBearer(auto_error=False)
 
 PROFILES_DIR = Path(
     os.environ.get("PROFILES_DIR", Path(__file__).resolve().parent.parent / "profiles")
 )
+GTFS_DIR = os.environ.get("GTFS_DIR")
+
+
+def refresh_timetables() -> None:
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        init_db(conn)
+        with httpx.Client(timeout=60, follow_redirects=True) as client:
+            counts = refresh_feeds(conn, client, PROFILES_DIR, Path(GTFS_DIR))
+    finally:
+        conn.close()
+    if counts is None:
+        logger.info("timetables unchanged")
+    else:
+        logger.info("timetables loaded: %s", counts)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    stop = threading.Event()
+    if GTFS_DIR:
+        threading.Thread(
+            target=refresh_nightly,
+            args=(stop, refresh_timetables),
+            name="gtfs-refresh",
+            daemon=True,
+        ).start()
+        logger.info("timetable refresh scheduled daily at %s", f"{REFRESH_AT:%H:%M}")
+    yield
+    stop.set()
+
+
+app = FastAPI(title="Dublin Bus Alarm", lifespan=lifespan)
+
+Db = Annotated[sqlite3.Connection, Depends(get_db)]
+
+bearer = HTTPBearer(auto_error=False)
 
 
 def current_user(

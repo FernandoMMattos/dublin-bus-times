@@ -78,6 +78,10 @@ def parse_date(value: str) -> str:
     return datetime.strptime(value, "%Y%m%d").date().isoformat()
 
 
+class NoTripsError(Exception):
+    """None of the feeds has a trip serving the given stops."""
+
+
 def load_feeds(
     conn: sqlite3.Connection, feeds: list[Path], stop_ids: set[str]
 ) -> dict[str, int]:
@@ -85,6 +89,8 @@ def load_feeds(
         for table in TABLES:
             conn.execute(f"DELETE FROM {table}")
         counts = {feed.stem: _load_feed(conn, feed, stop_ids) for feed in feeds}
+        if not any(counts.values()):
+            raise NoTripsError("no trips serve these stops")
     return counts
 
 

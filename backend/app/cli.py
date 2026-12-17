@@ -5,13 +5,20 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+import httpx
 from google.transit.gtfs_realtime_pb2 import FeedMessage, TripDescriptor
 
 from app.auth import create_user, reset_token
 from app.db import DB_PATH, init_db
-from app.gtfs import find_stops, load_feeds
+from app.gtfs import NoTripsError, find_stops, load_feeds
 from app.live import fetch_trip_updates
 from app.profiles import DUBLIN, Profile, load_profile
+from app.refresh import refresh_feeds
+
+
+def show_counts(counts: dict[str, int]) -> None:
+    for feed, trips in counts.items():
+        print(f"{feed}: {trips} trips")
 
 
 def show_token(user_id: str, token: str) -> None:
@@ -84,6 +91,13 @@ def main() -> None:
     )
     live.add_argument("profile", type=Path)
 
+    refresh = commands.add_parser(
+        "refresh-gtfs", help="download the latest timetables and load them if changed"
+    )
+    refresh.add_argument("profiles_dir", type=Path)
+    refresh.add_argument("gtfs_dir", type=Path)
+    refresh.add_argument("--force", action="store_true", help="load even if unchanged")
+
     args = parser.parse_args()
 
     if args.command == "find-stop":
@@ -107,9 +121,23 @@ def main() -> None:
             show_token(args.user_id, token)
         elif args.command == "load-gtfs":
             profile = load_profile(args.profile)
-            counts = load_feeds(conn, args.feeds, profile.stop_ids())
-            for feed, trips in counts.items():
-                print(f"{feed}: {trips} trips")
+            try:
+                counts = load_feeds(conn, args.feeds, profile.stop_ids())
+            except NoTripsError:
+                parser.exit(
+                    1,
+                    "No trips found, old timetable kept. Are your profile's stop stop_ids?\n",
+                )
+            show_counts(counts)
+        elif args.command == "refresh-gtfs":
+            with httpx.Client(timeout=60, follow_redirects=True) as client:
+                counts = refresh_feeds(
+                    conn, client, args.profiles_dir, args.gtfs_dir, force=args.force
+                )
+            if counts is None:
+                print("Timetables unchanged, nothing to load.")
+            else:
+                show_counts(counts)
             if not any(counts.values()):
                 parser.exit(1, "No trips found. Are your profile's stops stops_ids?\n")
         elif args.command == "live":
