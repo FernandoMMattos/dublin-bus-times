@@ -136,7 +136,10 @@ def main() -> None:
                         conn, client, args.profiles_dir, args.gtfs_dir, force=args.force
                     )
             except NoTripsError:
-                parser.exit(1, "No trips found, old timetable kept. Check your profile's stop IDS.\n")
+                parser.exit(
+                    1,
+                    "No trips found, old timetable kept. Check your profile's stop IDS.\n",
+                )
             if counts is None:
                 print("Timetables unchanged, nothing to load.")
             else:
