@@ -1,26 +1,28 @@
-import { useState } from "react";
-import { clearToken, loadToken, saveToken } from "./lib/token";
-import Login from "./components/Login/Login";
+import { useCallback } from "react"
+import { useSession } from "./hooks/useSession"
+import { useToast } from "./hooks/useToast"
+import WeekPlanner from "./components/WeekPlanner/WeekPlanner"
+import Login from "./components/Login/Login"
+import Toast from "./components/Toast/Toast"
 
 export default function App() {
-  const [token, setToken] = useState(loadToken)
+  const { signedIn, signIn, signOut } = useSession()
+  const { toast, showToast } = useToast()
 
-  function signIn(newToken: string) {
-    saveToken(newToken)
-    setToken(newToken)
-  }
-
-  function signOut() {
-    clearToken()
-    setToken(null)
-  }
+  const handleUnauthorized = useCallback(() => {
+    signOut()
+    showToast("That token didn't work")
+  }, [signOut, showToast])
 
   return (
     <main className="page">
       <h1>My week</h1>
-      {token ? (
+      {signedIn ? (
         <>
-          <p className="hint">Signed in. The week planner arrives in part 2.</p>
+          <WeekPlanner
+            onUnauthorized={handleUnauthorized}
+            showToast={showToast}
+          />
           <button className="link" onClick={signOut}>
             Sign out
           </button>
@@ -28,6 +30,7 @@ export default function App() {
       ) : (
         <Login onSignIn={signIn} />
       )}
+      <Toast message={toast.message} visible={toast.visible} />
     </main>
   )
 }

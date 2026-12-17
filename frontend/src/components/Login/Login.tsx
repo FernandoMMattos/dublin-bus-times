@@ -6,7 +6,7 @@ type Props = {
 }
 
 export default function Login({ onSignIn }: Props) {
-  const [token, setToken] = useState('')
+  const [token, setToken] = useState("")
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -16,7 +16,9 @@ export default function Login({ onSignIn }: Props) {
   return (
     <section className={`card ${styles.login}`}>
       <h2>Connect</h2>
-      <p className="hint">Past your token from Passwords "Bus alarm server".</p>
+      <p className="hint">
+        Paste your token from Passwords "Bus alarm server".
+      </p>
       <form onSubmit={handleSubmit}>
         <input
           className={styles.input}

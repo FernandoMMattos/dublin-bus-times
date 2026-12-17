@@ -1,0 +1,27 @@
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+}
+
+.row + .row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  border-top: 0.5px solid var(--separator);
+}
+
+.date {
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+.today .weekday {
+  color: var(--blue);
+  font-weight: 600;
+}
