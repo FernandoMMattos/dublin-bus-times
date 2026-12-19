@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { shiftSummary, shortTime, stopLabel } from "./format"
+import { dayName, shortTime, stopLabel } from "./format"
 
 const STOP = { id: "X1", code: "1234", name: "Main Street", serves: [] }
 
@@ -13,17 +13,9 @@ describe("shortTime", () => {
   })
 })
 
-describe("shiftSummary", () => {
-  test("shows the usual time alone", () => {
-    expect(shiftSummary({ default: "14:00:00", overrides: {} })).toBe("14:00")
-  })
-
-  test("lists the other days in week order", () => {
-    const times = {
-      default: "07:00:00",
-      overrides: { sunday: "08:00:00", monday: "06:30:00" },
-    }
-    expect(shiftSummary(times)).toBe("07:00 · Mon 06:30 · Sun 08:00")
+describe("dayName", () => {
+  test("starts with a capital", () => {
+    expect(dayName("sunday")).toBe("Sunday")
   })
 })
 

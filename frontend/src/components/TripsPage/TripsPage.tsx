@@ -1,32 +1,39 @@
 import { useEffect, useState } from "react"
+import { UnauthorizedError } from "../../api/client"
 import {
   getProfile,
+  saveProfile,
   stopIds,
   type Profile,
   type Shift,
+  type ShiftTimes,
 } from "../../api/profile"
-import styles from "./TripsPage.module.css"
 import { getStops, type StopsById } from "../../api/stops"
-import { UnauthorizedError } from "../../api/client"
-import { shiftSummary } from "../../lib/format"
+import { allTimesSet, tidyProfile } from "../../lib/shifts"
 import JourneyCard from "../JourneyCard/JourneyCard"
+import ShiftEditor from "../ShiftEditor/ShiftEditor"
+import styles from "./TripsPage.module.css"
 
-type Status = "loading" | "ready" | "failed"
+type Status = "loading" | "ready" | "saving" | "failed"
 
 const SHIFTS: { shift: Shift; label: string }[] = [
-  { shift: "morning", label: "Morning" },
-  { shift: "evening", label: "Evening" },
+  { shift: "morning", label: "Morning shift" },
+  { shift: "evening", label: "Evening shift" },
 ]
 
 type Props = {
   onUnauthorized: () => void
+  showToast: (message: string) => void
 }
 
-export default function TripsPage({ onUnauthorized }: Props) {
+export default function TripsPage({ onUnauthorized, showToast }: Props) {
   const [status, setStatus] = useState<Status>("loading")
   const [attempt, setAttempt] = useState(0)
-  const [profile, setProfile] = useState<Profile | null>(null)
+  const [saved, setSaved] = useState<Profile | null>(null)
+  const [draft, setDraft] = useState<Profile | null>(null)
   const [stops, setStops] = useState<StopsById>({})
+
+  const hasChanges = JSON.stringify(draft) !== JSON.stringify(saved)
 
   useEffect(() => {
     let ignore = false
@@ -35,7 +42,9 @@ export default function TripsPage({ onUnauthorized }: Props) {
         const profile = await getProfile()
         const stops = profile ? await getStops(stopIds(profile)) : {}
         if (ignore) return
-        setProfile(profile)
+        const tidy = profile && tidyProfile(profile)
+        setSaved(tidy)
+        setDraft(tidy)
         setStops(stops)
         setStatus("ready")
       } catch (error) {
@@ -56,6 +65,26 @@ export default function TripsPage({ onUnauthorized }: Props) {
     setAttempt(attempt + 1)
   }
 
+  function changeShift(shift: Shift, times: ShiftTimes) {
+    if (!draft) return
+    setDraft({ ...draft, shifts: { ...draft.shifts, [shift]: times } })
+  }
+
+  async function save() {
+    if (!draft) return
+    setStatus("saving")
+    try {
+      const profile = tidyProfile(await saveProfile(draft))
+      setSaved(profile)
+      setDraft(profile)
+      showToast("Saved!")
+    } catch (error) {
+      if (error instanceof UnauthorizedError) return onUnauthorized()
+      showToast("Couldn't save. Try again.")
+    }
+    setStatus("ready")
+  }
+
   if (status === "loading") return <p className="hint">Loading...</p>
 
   if (status === "failed") {
@@ -67,7 +96,7 @@ export default function TripsPage({ onUnauthorized }: Props) {
     )
   }
 
-  if (!profile) {
+  if (!draft) {
     return (
       <div className={`card ${styles.message}`}>
         <p className="hint">You haven't set up your trips yet.</p>
@@ -77,24 +106,33 @@ export default function TripsPage({ onUnauthorized }: Props) {
 
   return (
     <section>
-      <h2 className={styles.heading}>Shifts</h2>
-      <ul className={`card ${styles.shifts}`}>
+      <div inert={status === "saving"}>
         {SHIFTS.map(({ shift, label }) => (
-          <li key={shift} className={styles.shift}>
-            <span>{label}</span>
-            <span className={styles.times}>
-              {shiftSummary(profile.shifts[shift])}
-            </span>
-          </li>
+          <div key={shift}>
+            <h2 className={styles.heading}>{label}</h2>
+            <ShiftEditor
+              label={label}
+              times={draft.shifts[shift]}
+              onChange={(times) => changeShift(shift, times)}
+            />
+          </div>
         ))}
-      </ul>
 
-      <h2 className={styles.heading}>Journeys</h2>
-      <ul className={styles.journeys}>
-        {profile.journeys.map((journey, index) => (
-          <JourneyCard key={index} journey={journey} stops={stops} />
-        ))}
-      </ul>
+        <h2 className={styles.heading}>Journeys</h2>
+        <ul className={styles.journeys}>
+          {draft.journeys.map((journey, index) => (
+            <JourneyCard key={index} journey={journey} stops={stops} />
+          ))}
+        </ul>
+      </div>
+
+      <button
+        className="primary"
+        disabled={!hasChanges || !allTimesSet(draft) || status !== "ready"}
+        onClick={save}
+      >
+        {status === "saving" ? "Saving..." : "Save"}
+      </button>
     </section>
   )
 }

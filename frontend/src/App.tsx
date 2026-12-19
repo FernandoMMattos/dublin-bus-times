@@ -31,7 +31,10 @@ export default function App() {
             />
           </div>
           <div hidden={page !== "trips"}>
-            <TripsPage onUnauthorized={handleUnauthorized} />
+            <TripsPage
+              onUnauthorized={handleUnauthorized}
+              showToast={showToast}
+            />
           </div>
           <button className="link" onClick={signOut}>
             Sign out

@@ -1,0 +1,62 @@
+.rows {
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 16px;
+}
+
+.row + .row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  border-top: 0.5px solid var(--separator);
+}
+
+.end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.time {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--text);
+  font: inherit;
+}
+
+.time:focus-visible,
+.add:focus-visible {
+  outline: 2px solid var(--blue);
+}
+
+.remove {
+  width: 32px;
+  height: 32px;
+  color: var(--secondary);
+  font-size: 15px;
+}
+
+.add {
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  appearance: none;
+  cursor: pointer;
+}
