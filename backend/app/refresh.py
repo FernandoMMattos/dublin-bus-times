@@ -8,12 +8,13 @@ from pathlib import Path
 
 import httpx
 
-from app.gtfs import load_feeds
+from app.gtfs import load_feeds, unloaded_stops
 from app.profiles import DUBLIN, all_stop_ids
 
 REFRESH_AT = time(3, 30)
 
 logger = logging.getLogger(__name__)
+LOAD_LOCK = threading.Lock()
 
 FEED_URLS = {
     "GTFS_Dublin_Bus.zip": "https://www.transportforireland.ie/transitData/Data/GTFS_Dublin_Bus.zip",
@@ -46,14 +47,25 @@ def refresh_feeds(
         download(client, url, new_dir / name)
         new_files.append(new_dir / name)
 
-    unchanged = all(_same(new, gtfs_dir / new.name) for new in new_files)
-    counts = None
-    if force or not unchanged:
-        counts = load_feeds(conn, new_files, all_stop_ids(conn))
+    with LOAD_LOCK:
+        unchanged = all(_same(new, gtfs_dir / new.name) for new in new_files)
+        counts = None
+        if force or not unchanged:
+            counts = load_feeds(conn, new_files, all_stop_ids(conn))
 
-    for new in new_files:
-        new.replace(gtfs_dir / new.name)
+        for new in new_files:
+            new.replace(gtfs_dir / new.name)
     return counts
+
+
+def load_new_stops(conn: sqlite3.Connection, gtfs_dir: Path) -> dict[str, int] | None:
+    """Load the timetables again if a profile uses a stop that isn't loaded yet."""
+    with LOAD_LOCK:
+        stop_ids = all_stop_ids(conn)
+        if not unloaded_stops(conn, stop_ids):
+            return None
+        feeds = [gtfs_dir / name for name in FEED_URLS]
+        return load_feeds(conn, feeds, stop_ids)
 
 
 def seconds_until(at: time, now: datetime) -> float:

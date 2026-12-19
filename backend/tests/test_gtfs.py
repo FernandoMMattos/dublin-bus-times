@@ -17,6 +17,8 @@ from app.gtfs import (
     search_stops,
     service_time,
     services_on,
+    unknown_stops,
+    unloaded_stops,
 )
 from app.profiles import DUBLIN
 
@@ -196,6 +198,14 @@ def test_reloading_forgets_stops_that_are_gone(loaded, feed):
 
 def test_search_returns_at_most_the_limit(loaded):
     assert len(search_stops(loaded, "a", limit=2)) == 2
+
+
+def test_unknown_stops(loaded):
+    assert unknown_stops(loaded, {"HOME", "ELSEWHERE", "NOWHERE"}) == {"NOWHERE"}
+
+
+def test_unloaded_stops_are_known_but_have_no_times_yet(loaded):
+    assert unloaded_stops(loaded, {"HOME", "ELSEWHERE", "NOWHERE"}) == {"ELSEWHERE"}
 
 
 def test_blank_search_finds_nothing(loaded):

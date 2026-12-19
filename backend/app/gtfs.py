@@ -257,6 +257,28 @@ def _serves(conn: sqlite3.Connection, stop_id: str) -> tuple[Service, ...]:
     return tuple(Service(route, towards) for route, towards in rows)
 
 
+def unknown_stops(conn: sqlite3.Connection, stop_ids: set[str]) -> set[str]:
+    """The stops that aren't in any feed."""
+    marks = ", ".join("?" for _ in stop_ids)
+    rows = conn.execute(
+        f"SELECT stop_id FROM gtfs_stops WHERE stop_id IN ({marks})", list(stop_ids)
+    ).fetchall()
+    return stop_ids - {stop_id for (stop_id,) in rows}
+
+
+def unloaded_stops(conn: sqlite3.Connection, stop_ids: set[str]) -> set[str]:
+    """The stops tjat are in a feed but have no times loaded yet."""
+    marks = ", ".join("?" for _ in stop_ids)
+    rows = conn.execute(
+        f"""
+        SELECT stop_id FROM gtfs_stops
+        WHERE stop_id IN ({marks})
+        AND stop_id NOT IN (SELECT stop_id FROM gtfs_stop_times)""",
+        list(stop_ids),
+    ).fetchall()
+    return {stop_id for (stop_id,) in rows}
+
+
 def services_on(conn: sqlite3.Connection, day: date) -> set[str]:
     rows = conn.execute(
         """

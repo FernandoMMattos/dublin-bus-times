@@ -1,3 +1,8 @@
+import logging
+
+import pytest
+
+from app import main
 from app.auth import create_user
 
 WEEK = {"start": "2026-12-14", "end": "2026-12-20"}
@@ -110,7 +115,7 @@ def test_no_profile_yet_is_a_404(client):
     assert client.get("/profile").status_code == 404
 
 
-def test_put_then_get_profile(client):
+def test_put_then_get_profile(client, loaded):
     client.put("/profile", json=PROFILE)
 
     body = client.get("/profile").json()
@@ -131,7 +136,7 @@ def test_profile_needs_a_token(anon_client):
     assert anon_client.put("/profile", json=PROFILE).status_code == 401
 
 
-def test_users_cannot_see_each_others_profiles(client, anon_client, conn):
+def test_users_cannot_see_each_others_profiles(client, loaded, anon_client, conn):
     client.put("/profile", json=PROFILE)
     friend_token = create_user(conn, "friend")
 
@@ -140,6 +145,69 @@ def test_users_cannot_see_each_others_profiles(client, anon_client, conn):
     )
 
     assert response.status_code == 404
+
+
+def boarding_at(stop_id: str) -> dict:
+    return {**PROFILE, "journeys": [{**PROFILE["journeys"][0], "board": stop_id}]}
+
+
+@pytest.fixture
+def timetable_loads(monkeypatch):
+    """Records background loads instead of running them."""
+    loads = []
+    monkeypatch.setattr(main, "load_new_timetables", lambda: loads.append("load"))
+    return loads
+
+
+def test_profile_with_an_unknown_stop_is_rejected(client, loaded, timetable_loads):
+    response = client.put("/profile", json=boarding_at("NOWHERE"))
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "unknown stops: NOWHERE"
+    assert client.get("/profile").status_code == 404
+    assert timetable_loads == []
+
+
+def test_saving_a_new_stop_loads_its_timetable(client, loaded, timetable_loads):
+    assert client.put("/profile", json=boarding_at("ELSEWHERE")).status_code == 200
+    assert timetable_loads == ["load"]
+
+
+def test_saving_loaded_stops_loads_nothing(client, loaded, timetable_loads):
+    assert client.put("/profile", json=PROFILE).status_code == 200
+    assert timetable_loads == []
+
+
+def test_a_failed_background_load_is_logged(monkeypatch, caplog, tmp_path):
+    def broken(conn, gtfs_dir):
+        raise FileNotFoundError("no timetable files yet")
+
+    monkeypatch.setattr(main, "GTFS_DIR", str(tmp_path))
+    monkeypatch.setattr(main, "DB_PATH", str(tmp_path / "test.db"))
+    monkeypatch.setattr(main, "load_new_stops", broken)
+
+    main.load_new_timetables()
+
+    assert "loading timetables for new stops failed" in caplog.text
+
+
+def test_a_finished_background_load_logs_its_counts(monkeypatch, caplog, tmp_path):
+    monkeypatch.setattr(main, "GTFS_DIR", str(tmp_path))
+    monkeypatch.setattr(main, "DB_PATH", str(tmp_path / "test.db"))
+    monkeypatch.setattr(main, "load_new_stops", lambda conn, gtfs_dir: {"luas": 3})
+    caplog.set_level(logging.INFO)
+
+    main.load_new_timetables()
+
+    assert "timetables loaded for new stops: {'luas': 3}" in caplog.text
+
+
+def test_background_load_needs_a_timetable_folder(monkeypatch, caplog):
+    monkeypatch.setattr(main, "GTFS_DIR", None)
+
+    main.load_new_timetables()
+
+    assert "run load-gtfs" in caplog.text
 
 
 def test_search_stops(client, loaded):

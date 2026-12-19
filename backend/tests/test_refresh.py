@@ -4,9 +4,13 @@ from datetime import datetime
 import httpx
 import pytest
 
+from app import refresh
+from app.gtfs import unloaded_stops
 from app.profiles import DUBLIN, Profile, save_profile
 from app.refresh import (
+    LOAD_LOCK,
     REFRESH_AT,
+    load_new_stops,
     refresh_feeds,
     refresh_nightly,
     seconds_until,
@@ -90,6 +94,52 @@ def test_broken_download_keeps_old_timetable_and_retries(conn, feed, gtfs_dir):
         refresh_feeds(conn, fake_tfi(b"not a zip"), gtfs_dir)
     assert trip_count(conn) == 6
     assert (gtfs_dir / "GTFS_LUAS.zip").read_bytes() == feed.read_bytes()
+
+
+def boarding_at(stop_id: str) -> Profile:
+    journey = PROFILE.journeys[0].model_copy(update={"board": stop_id})
+    return PROFILE.model_copy(update={"journeys": [journey]})
+
+
+@pytest.fixture
+def refreshed(conn, feed, gtfs_dir):
+    """Timetables downloaded into gtfs_dir and loaded for my stops."""
+    refresh_feeds(conn, fake_tfi(feed.read_bytes()), gtfs_dir)
+    return gtfs_dir
+
+
+def test_a_new_stop_in_a_profile_gets_loaded(conn, refreshed):
+    save_profile(conn, "friend", boarding_at("MIDDLE"))
+    assert unloaded_stops(conn, {"MIDDLE"}) == {"MIDDLE"}
+
+    assert load_new_stops(conn, refreshed) is not None
+    assert unloaded_stops(conn, {"MIDDLE"}) == set()
+
+
+def test_nothing_loads_when_every_stop_is_loaded(conn, refreshed):
+    assert load_new_stops(conn, refreshed) is None
+
+
+def test_unknown_stops_dont_cause_a_load(conn, refreshed):
+    save_profile(conn, "friend", boarding_at("NOWHERE"))
+
+    assert load_new_stops(conn, refreshed) is None
+
+
+def test_every_load_holds_the_lock(conn, feed, gtfs_dir, monkeypatch):
+    held = []
+    real_load_feeds = refresh.load_feeds
+
+    def spy(*args):
+        held.append(LOAD_LOCK.locked())
+        return real_load_feeds(*args)
+
+    monkeypatch.setattr(refresh, "load_feeds", spy)
+    refresh_feeds(conn, fake_tfi(feed.read_bytes()), gtfs_dir)
+    save_profile(conn, "friend", boarding_at("MIDDLE"))
+    load_new_stops(conn, gtfs_dir)
+
+    assert held == [True, True]
 
 
 HOUR = 3600

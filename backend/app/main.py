@@ -10,19 +10,19 @@ from pathlib import Path
 from typing import Annotated
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
 from app.auth import user_for_token
 from app.db import DB_PATH, get_db, init_db
 from app.frontend import frontend_router
-from app.gtfs import Stop, search_stops
+from app.gtfs import Stop, search_stops, unknown_stops, unloaded_stops
 from app.live import LiveFeed, fetch_trip_updates
 from app.notify import send, shortcut_link
 from app.planner import Plan, alarm_time, plan
 from app.profiles import DUBLIN, Profile, Shift, get_profile, save_profile
-from app.refresh import REFRESH_AT, refresh_feeds, refresh_nightly
+from app.refresh import REFRESH_AT, load_new_stops, refresh_feeds, refresh_nightly
 from app.schedule import DayPlan, get_days, save_days
 from app.watch import Watch, check_watches, rings_at, save_watch, watch_forever
 
@@ -48,6 +48,23 @@ def refresh_timetables() -> None:
         logger.info("timetables unchanged")
     else:
         logger.info("timetables loaded: %s", counts)
+
+
+def load_new_timetables() -> None:
+    if not GTFS_DIR:
+        logger.warning("GTFS_DIR is not set: run load-gtfs to load the new stops")
+        return
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        init_db(conn)
+        counts = load_new_stops(conn, Path(GTFS_DIR))
+    except Exception:
+        logger.exception("loading timetables for new stops failed")
+        return
+    finally:
+        conn.close()
+    if counts is not None:
+        logger.info("timetables loaded for new stops: %s", counts)
 
 
 def replan(conn: sqlite3.Connection, watch: Watch) -> Plan | None:
@@ -203,8 +220,18 @@ def read_profile(profile: CurrentProfile) -> Profile:
 
 
 @app.put("/profile")
-def put_profile(profile: Profile, db: Db, user: User) -> Profile:
+def put_profile(
+    profile: Profile, db: Db, user: User, background: BackgroundTasks
+) -> Profile:
+    stop_ids = profile.stop_ids()
+    unknown = unknown_stops(db, stop_ids)
+    if unknown:
+        raise HTTPException(
+            status_code=422, detail=f"unknown stops: {', '.join(sorted(unknown))}"
+        )
     save_profile(db, user, profile)
+    if unloaded_stops(db, stop_ids):
+        background.add_task(load_new_timetables)
     return profile
 
 
