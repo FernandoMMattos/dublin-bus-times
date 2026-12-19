@@ -160,7 +160,7 @@ def test_a_profile_saved_with_a_name_still_loads(conn, profile):
             "INSERT INTO profiles (user_id, profile) VALUES (?, ?)",
             ("me", json.dumps(old)),
         )
-    
+
     assert get_profile(conn, "me") == profile
 
 
