@@ -51,6 +51,7 @@ class Profile(BaseModel):
     name: str
     shifts: dict[Shift, ShiftTimes]
     journeys: list[Journey] = Field(min_length=1)
+    shortcuts: dict[Shift, str] = {}
 
     def stop_ids(self) -> set[str]:
         return {stop for j in self.journeys for stop in (j.board, j.alight)}

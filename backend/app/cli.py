@@ -12,7 +12,7 @@ from app.auth import create_user, reset_token
 from app.db import DB_PATH, init_db
 from app.gtfs import NoTripsError, find_stops, load_feeds
 from app.live import fetch_trip_updates
-from app.notify import send
+from app.notify import send, shortcut_link
 from app.profiles import DUBLIN, Profile, load_profile
 from app.refresh import refresh_feeds
 
@@ -99,7 +99,10 @@ def main() -> None:
     refresh.add_argument("gtfs_dir", type=Path)
     refresh.add_argument("--force", action="store_true", help="load even if unchanged")
 
-    commands.add_parser("notify-test", help="send a test notification to your phone")
+    notify = commands.add_parser(
+        "notify-test", help="send a test notification to your phone"
+    )
+    notify.add_argument("--shortcut", help="run this Shortcut when it's tapped")
 
     args = parser.parse_args()
 
@@ -115,7 +118,8 @@ def main() -> None:
                 1, "NTFY_TOPIC is not set. Add it to .env and use --env-file .env\n"
             )
         with httpx.Client(timeout=10) as client:
-            send(client, topic, "Bus Alarm", "Notifications work!")
+            click = shortcut_link(args.shortcut) if args.shortcut else None
+            send(client, topic, "Bus Alarm", "Notifications work!", click)
         print("Sent. Check your phone.")
         return
 

@@ -18,7 +18,7 @@ from app.auth import user_for_token
 from app.db import DB_PATH, get_db, init_db
 from app.frontend import frontend_router
 from app.live import LiveFeed, fetch_trip_updates
-from app.notify import send
+from app.notify import send, shortcut_link
 from app.planner import Plan, alarm_time, plan
 from app.profiles import DUBLIN, Profile, Shift, load_profile
 from app.refresh import REFRESH_AT, refresh_feeds, refresh_nightly
@@ -60,16 +60,28 @@ def replan(conn: sqlite3.Connection, watch: Watch) -> Plan | None:
     return plan(conn, profile.journeys, start, trips)
 
 
+def alarm_shortcut(watch: Watch) -> str | None:
+    """A link to the Shortcut thgat set this alarm, if the profile names it"""
+    profile = load_profile(PROFILES_DIR / f"{watch.user.id}.yaml")
+    name = profile.shortcuts.get(watch.slot)
+    return shortcut_link(name) if name else None
+
+
 def check_alarms() -> None:
     conn = sqlite3.connect(DB_PATH)
     try:
         init_db(conn)
         with httpx.Client(timeout=10) as client:
-            check_watches(
-                conn,
-                datetime.now(DUBLIN),
-                replan=lambda watch: replan(conn, watch),
-                notify=lambda title, message: send(client, NTFY_TOPIC, title, message),
+            (
+                check_watches(
+                    conn,
+                    datetime.now(DUBLIN),
+                    replan=lambda watch: replan(conn, watch),
+                    notify=lambda title, message, click: send(
+                        client, NTFY_TOPIC, title, message, click
+                    ),
+                    shortcut=alarm_shortcut,
+                ),
             )
     finally:
         conn.close()

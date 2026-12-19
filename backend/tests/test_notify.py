@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from app.notify import send
+from app.notify import send, shortcut_link
 
 
 def fake_ntfy(requests: list[httpx.Request], status: int = 200) -> httpx.Client:
@@ -39,3 +39,8 @@ def test_send_can_open_a_link_when_tapped():
 def test_send_fails_loudly_when_ntfy_refuses():
     with pytest.raises(httpx.HTTPStatusError):
         send(fake_ntfy([], status=429), "bus-abc123", "Plan changed", "Leave at 06:30")
+
+
+def test_shortcut_link_escapes_the_name():
+    link = shortcut_link("Bus alarm (morning)")
+    assert link == "shortcuts://run-shortcut?name=Bus%20alarm%20%28morning%29"

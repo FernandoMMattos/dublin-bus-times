@@ -47,7 +47,8 @@ def check(conn):
             conn,
             at(now),
             replan=lambda watch: new_plan,
-            notify=lambda title, message: sent.append((title, message)),
+            notify=lambda title, message, click: sent.append((title, message)),
+            shortcut=lambda watch: None,
         )
         return sent
 
@@ -112,21 +113,60 @@ def test_a_failed_replan_keeps_watching(conn):
     def broken(watch):
         raise FileNotFoundError("no profile")
 
-    check_watches(conn, at("05:45"), replan=broken, notify=lambda *args: None)
+    check_watches(
+        conn,
+        at("05:45"),
+        replan=broken,
+        notify=lambda *args: None,
+        shortcut=lambda watch: None,
+    )
 
     assert load_watches(conn) == [ALARM]
 
 
 def test_a_failed_send_is_tried_again_next_time(conn, check):
-    def ntfy_down(title, message):
+    def ntfy_down(title, message, click):
         raise httpx.ConnectError("no network")
 
     with pytest.raises(httpx.ConnectError):
         check_watches(
-            conn, at("05:45"), replan=lambda w: bus("06:25", "06:33"), notify=ntfy_down
+            conn,
+            at("05:45"),
+            replan=lambda w: bus("06:25", "06:33"),
+            notify=ntfy_down,
+            shortcut=lambda watch: None,
         )
 
     assert len(check(bus("06:25", "06:33"))) == 1
+
+
+def notifications(conn, new_plan: Plan | None) -> list[tuple[str, str, str | None]]:
+    """Check once, with a Shortcut named after the shift, and return every field."""
+    save_watch(conn, ALARM)
+    sent = []
+    check_watches(
+        conn,
+        at("05:45"),
+        replan=lambda watch: new_plan,
+        notify=lambda *notification: sent.append(notification),
+        shortcut=lambda watch: f"shortcuts://{watch.slot}",
+    )
+    return sent
+
+
+def test_tapping_the_warning_runs_the_shortcut(conn):
+    [(_, message, click)] = notifications(conn, bus("06:25", "06:33"))
+
+    assert message.endswith("Your alarm is set for 06:36. Tap to move it.")
+    assert click == "shortcuts://morning"
+
+
+def test_no_trip_warning_does_not_run_the_shortcut(conn):
+    # Running it would delete the alarm and find no trip to set a new one.
+    [(_, message, click)] = notifications(conn, None)
+
+    assert click is None
+    assert "Tap" not in message
 
 
 class StopAfter:

@@ -12,3 +12,6 @@ journeys:
     alight: "000000002"
     minutes_to_stop: 8
     minutes_from_stop: 3
+shortcuts:
+  morning: "Bus alarm (morning)"
+  evening: "Bus alarm (evening)"

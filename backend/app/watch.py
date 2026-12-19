@@ -72,7 +72,8 @@ def check_watches(
     conn: sqlite3.Connection,
     now: datetime,
     replan: Callable[[Watch], Plan | None],
-    notify: Callable[[str, str], None],
+    notify: Callable[[str, str, str | None], None],
+    shortcut: Callable[[Watch], str | None],
 ) -> None:
     """Plan each watched alarm again and warn if it should now ring earlier."""
     for watch in load_watches(conn):
@@ -90,6 +91,7 @@ def check_watches(
                 "No bus gets you there in time",
                 "Nothing gets you to work on time any more. "
                 f"Your alarm is set for {watch.alarm_at:%H:%M}.",
+                None,
             )
             stop_watching(conn, watch)
             continue
@@ -98,10 +100,13 @@ def check_watches(
         if watch.alarm_at - new_alarm >= MIN_CHANGE:
             when = "now" if new_alarm <= now else f"at {new_alarm:%H:%M}"
             trip = best.departure
+            link = shortcut(watch)
+            tap = " Tap to move it." if link else ""
             notify(
                 f"Leave {when}",
                 f"Take the {trip.route} at {trip.departs:%H:%M}. "
-                f"Your alarm is set for {watch.alarm_at:%H:%M}.",
+                f"Your alarm is set for {watch.alarm_at:%H:%M}.{tap}",
+                link,
             )
             save_watch(conn, replace(watch, alarm_at=new_alarm))
 

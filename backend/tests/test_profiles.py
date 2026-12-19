@@ -105,3 +105,15 @@ def test_stop_ids_lists_each_stop_once(profile):
     )
 
     assert profile.stop_ids() == {"HOME", "WORK", "LUAS_WORK"}
+
+
+def test_shortcuts_are_optional(profile):
+    assert profile.shortcuts == {}
+
+
+def test_shortcuts_are_named_per_shift(profile):
+    data = {**profile.model_dump(), "shortcuts": {"morning": "Bus alarm (morning)"}}
+
+    assert Profile.model_validate(data).shortcuts == {
+        Shift.MORNING: "Bus alarm (morning)"
+    }
