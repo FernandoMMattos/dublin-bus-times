@@ -7,6 +7,7 @@ from google.transit.gtfs_realtime_pb2 import FeedMessage, TripDescriptor
 from app.live import LiveFeed
 from app.main import app, current_profile, get_live
 from app.profiles import Journey, Profile, Shift, ShiftTimes
+from app.watch import load_watches
 
 PROFILE = Profile(
     name="me",
@@ -130,3 +131,21 @@ def test_falls_back_to_the_timetable(planner, live):
         "Leave at 06:25 for the 39A at 06:30 (Bus)"
         " [timetable only: live data unavailable]"
     )
+
+
+def test_watch_remembers_the_alarm(planner, conn):
+    planner.put("/schedule", json={"days": {MONDAY: "morning"}})
+
+    planner.get("/plan", params={"slot": "morning", "day": MONDAY, "watch": True})
+
+    [watch] = load_watches(conn)
+    assert (watch.day.isoformat(), watch.slot) == (MONDAY, "morning")
+    assert f"{watch.alarm_at:%H:%M}" == "06:25"
+
+
+def test_plan_without_watch_remembers_nothing(planner, conn):
+    planner.put("/schedule", json={"days": {MONDAY: "morning"}})
+
+    get_plan(planner, "morning")
+
+    assert load_watches(conn) == []

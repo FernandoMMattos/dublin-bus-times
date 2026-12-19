@@ -18,12 +18,15 @@ from app.auth import user_for_token
 from app.db import DB_PATH, get_db, init_db
 from app.frontend import frontend_router
 from app.live import LiveFeed, fetch_trip_updates
-from app.planner import alarm_time, plan
+from app.notify import send
+from app.planner import Plan, alarm_time, plan
 from app.profiles import DUBLIN, Profile, Shift, load_profile
 from app.refresh import REFRESH_AT, refresh_feeds, refresh_nightly
 from app.schedule import DayPlan, get_days, save_days
+from app.watch import Watch, check_watches, rings_at, save_watch, watch_forever
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 
@@ -32,6 +35,7 @@ PROFILES_DIR = Path(
 )
 GTFS_DIR = os.environ.get("GTFS_DIR")
 FRONTEND_DIR = os.environ.get("FRONTEND_DIR")
+NTFY_TOPIC = os.environ.get("NTFY_TOPIC")
 
 
 def refresh_timetables() -> None:
@@ -48,6 +52,29 @@ def refresh_timetables() -> None:
         logger.info("timetables loaded: %s", counts)
 
 
+def replan(conn: sqlite3.Connection, watch: Watch) -> Plan | None:
+    profile = load_profile(PROFILES_DIR / f"{watch.user_id}.yaml")
+    live = get_live()
+    trips = live.trips() if live is not None else None
+    start = profile.shifts[watch.slot].start_on(watch.day)
+    return plan(conn, profile.journeys, start, trips)
+
+
+def check_alarms() -> None:
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        init_db(conn)
+        with httpx.Client(timeout=10) as client:
+            check_watches(
+                conn,
+                datetime.now(DUBLIN),
+                replan=lambda watch: replan(conn, watch),
+                notify=lambda title, message: send(client, NTFY_TOPIC, title, message),
+            )
+    finally:
+        conn.close()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     stop = threading.Event()
@@ -59,6 +86,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
             daemon=True,
         ).start()
         logger.info("timetable refresh scheduled daily at %s", f"{REFRESH_AT:%H:%M}")
+
+    if NTFY_TOPIC:
+        threading.Thread(
+            target=watch_forever,
+            args=(stop, check_alarms),
+            name="alarm-watch",
+            daemon=True,
+        ).start()
+        logger.info("watching alarms for changes")
     yield
     stop.set()
 
@@ -159,6 +195,7 @@ def get_plan(
     profile: CurrentProfile,
     live: Live,
     day: date | None = None,
+    watch: bool = False,
 ) -> PlanResponse:
     day = day or datetime.now(DUBLIN).date()
     if get_days(db, user, day, day).get(day) != DayPlan(slot):
@@ -176,6 +213,11 @@ def get_plan(
             slot=slot,
             message=f"No trip gets you to work by {start:%H:%M}{note}",
         )
+
+    if watch:
+        alarm = rings_at(best)
+        save_watch(db, Watch(user, day, slot, alarm))
+        logger.info("watching %s's %s alarm at %s", user, slot, f"{alarm:%H:%M}")
 
     trip = best.departure
     return PlanResponse(
