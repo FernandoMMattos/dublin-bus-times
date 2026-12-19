@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,8 @@ from app import cli
 from app.auth import create_user
 from app.db import init_db
 from app.gtfs import NoTripsError
+from app.invites import invited_user
+from app.passkeys import APP_ORIGIN
 from app.profiles import get_profile, load_profile, save_profile
 
 EXAMPLE_PROFILE = Path(__file__).parent.parent / "profiles" / "example.yaml"
@@ -114,3 +117,23 @@ def test_load_gtfs_loads_trips_for_the_saved_stops(admin, feed, capsys):
     admin("load-gtfs", str(feed))
 
     assert "feed: 3 trips" in capsys.readouterr().out
+
+
+def test_invite_makes_the_user_and_prints_a_link(admin, capsys):
+    conn = admin("invite", "anna")
+
+    out = capsys.readouterr().out
+    assert "Created the user anna" in out
+    link = out.splitlines()[-1]
+    assert link.startswith(f"{APP_ORIGIN}/#invite=")
+    token = link.removeprefix(f"{APP_ORIGIN}/#invite=")
+    assert invited_user(conn, token, datetime.now(UTC)) == "anna"
+
+
+def test_invite_for_an_existing_user_adds_to_their_account(admin, capsys):
+    conn = admin("invite", "me")
+
+    out = capsys.readouterr().out
+    assert "Created" not in out
+    token = out.splitlines()[-1].removeprefix(f"{APP_ORIGIN}/#invite=")
+    assert invited_user(conn, token, datetime.now(UTC)) == "me"

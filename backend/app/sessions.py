@@ -1,8 +1,8 @@
 import secrets
 import sqlite3
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
-from app.auth import hash_token
+from app.auth import hash_token, stamp
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
@@ -16,23 +16,13 @@ CREATE TABLE IF NOT EXISTS sessions (
 SESSION_LENGTH = timedelta(days=90)
 
 
-def _expiry(now: datetime) -> str:
-    # Always UTC and whole seconds, so the text sorts in time order and
-    # SQLite can compare it with < and >.
-    return (now + SESSION_LENGTH).astimezone(UTC).isoformat(timespec="seconds")
-
-
-def _stamp(now: datetime) -> str:
-    return now.astimezone(UTC).isoformat(timespec="seconds")
-
-
 def create_session(conn: sqlite3.Connection, user_id: str, now: datetime) -> str:
     token = secrets.token_urlsafe(32)
     with conn:
-        conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (_stamp(now),))
+        conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (stamp(now),))
         conn.execute(
             "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
-            (hash_token(token), user_id, _expiry(now)),
+            (hash_token(token), user_id, stamp(now + SESSION_LENGTH)),
         )
     return token
 
@@ -42,7 +32,7 @@ def user_for_session(conn: sqlite3.Connection, token: str, now: datetime) -> str
         row = conn.execute(
             "UPDATE sessions SET expires_at = ? "
             "WHERE token_hash = ? AND expires_at > ? RETURNING user_id",
-            (_expiry(now), hash_token(token), _stamp(now)),
+            (stamp(now + SESSION_LENGTH), hash_token(token), stamp(now)),
         ).fetchone()
     return row[0] if row else None
 

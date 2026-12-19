@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 import sqlite3
+from datetime import UTC, datetime
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -11,6 +12,13 @@ CREATE TABLE IF NOT EXISTS users (
 
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def stamp(moment: datetime) -> str:
+    """A time as text that sorts in time order: always UTC, whole seconds.
+    SQLite has no date type, so expiry times are stored as this text and compared with < and >."""
+
+    return moment.astimezone(UTC).isoformat(timespec="seconds")
 
 
 def create_user(conn: sqlite3.Connection, user_id: str) -> str:

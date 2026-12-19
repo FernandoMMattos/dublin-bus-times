@@ -1,6 +1,9 @@
 app = "bus-alarm-7k2q"
 primary_region = "lhr"
 
+[env]
+  APP_ORIGIN = "https://bus-alarm-7k2q.fly.dev"
+
 [mounts]
   source = "data"
   destination = "/data"
