@@ -61,7 +61,7 @@ The planner compares every journey in my profile, allows for the walk at both en
 
 ```
 backend/
-  app/        API, trip planner, GTFS reader, live feed, nightly refresh, admin commands
+  app/        API, sign-in, trip planner, GTFS reader, live feed, nightly refresh, admin commands
   profiles/   example.yaml, a profile to copy and import
   tests/
 frontend/

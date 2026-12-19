@@ -11,11 +11,11 @@ from typing import Annotated
 
 import httpx
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
-from app.auth import user_for_token
-from app.db import DB_PATH, get_db, init_db
+from app.auth_routes import router as auth_router
+from app.db import DB_PATH, init_db
+from app.deps import Db, User, current_user
 from app.frontend import frontend_router
 from app.gtfs import Stop, get_stop, search_stops, unknown_stops, unloaded_stops
 from app.live import LiveFeed, fetch_trip_updates
@@ -127,24 +127,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
 
 app = FastAPI(title="Dublin Bus Alarm", lifespan=lifespan)
-
-Db = Annotated[sqlite3.Connection, Depends(get_db)]
-
-bearer = HTTPBearer(auto_error=False)
-
-
-def current_user(
-    db: Db,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-) -> str:
-    user_id = user_for_token(db, credentials.credentials) if credentials else None
-    if user_id is None:
-        raise HTTPException(
-            status_code=401,
-            detail="invalid or missing token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    return user_id
+app.include_router(auth_router)
 
 
 @cache
@@ -156,9 +139,6 @@ def get_live() -> LiveFeed | None:
 
 
 Live = Annotated[LiveFeed | None, Depends(get_live)]
-
-
-User = Annotated[str, Depends(current_user)]
 
 
 def current_profile(db: Db, user: User) -> Profile:
