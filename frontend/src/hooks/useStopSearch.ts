@@ -29,5 +29,5 @@ export function useStopSearch(text: string): StopSearch {
   if (query.length < MIN_LENGTH) return { status: "idle" }
   if (found?.query !== query) return { status: "searching" }
   if (found.stops === null) return { status: "failed" }
-  return { status: "done", stops: found.stops}
+  return { status: "done", stops: found.stops }
 }

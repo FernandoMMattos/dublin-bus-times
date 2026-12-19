@@ -6,7 +6,6 @@ import {
 } from "../../api/profile"
 import { shortTime } from "../format/format"
 
-
 type Overrides = ShiftTimes["overrides"]
 
 function overridesFrom(
