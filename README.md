@@ -1,5 +1,7 @@
 # Dublin Bus Alarm
 
+[![Tests](https://github.com/FernandoMMattos/dublin-bus-times/actions/workflows/tests.yml/badge.svg)](https://github.com/FernandoMMattos/dublin-bus-times/actions/workflows/tests.yml)
+
 Sets my iPhone alarm for the latest bus or Luas that still gets me to work on time.
 
 I work shifts, so the bus I need changes from day to day. I choose my shifts for the week in a small web app. Before each shift, my phone asks the server when to leave and sets an alarm for that minute, using timetables and live delays.
