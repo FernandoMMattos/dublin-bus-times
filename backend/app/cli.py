@@ -12,6 +12,7 @@ from app.auth import create_user, reset_token
 from app.db import DB_PATH, init_db
 from app.gtfs import NoTripsError, find_stops, load_feeds
 from app.live import fetch_trip_updates
+from app.notify import send
 from app.profiles import DUBLIN, Profile, load_profile
 from app.refresh import refresh_feeds
 
@@ -98,11 +99,24 @@ def main() -> None:
     refresh.add_argument("gtfs_dir", type=Path)
     refresh.add_argument("--force", action="store_true", help="load even if unchanged")
 
+    commands.add_parser("notify-test", help="send a test notification to your phone")
+
     args = parser.parse_args()
 
     if args.command == "find-stop":
         for stop in find_stops(args.feed, args.query):
             print(f"{stop.code:>6} {stop.id:<16} {stop.name}")
+        return
+
+    if args.command == "notify-test":
+        topic = os.environ.get("NTFY_TOPIC")
+        if not topic:
+            parser.exit(
+                1, "NTFY_TOPIC is not set. Add it to .env and use --env-file .env\n"
+            )
+        with httpx.Client(timeout=10) as client:
+            send(client, topic, "Bus Alarm", "Notifications work!")
+        print("Sent. Check your phone.")
         return
 
     conn = sqlite3.connect(DB_PATH)
