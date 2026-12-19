@@ -8,8 +8,10 @@ from app.gtfs import (
     Departure,
     NoTripsError,
     Service,
+    Stop,
     departures,
     find_stops,
+    get_stop,
     load_feeds,
     parse_date,
     parse_time,
@@ -198,6 +200,19 @@ def test_reloading_forgets_stops_that_are_gone(loaded, feed):
 
 def test_search_returns_at_most_the_limit(loaded):
     assert len(search_stops(loaded, "a", limit=2)) == 2
+
+
+def test_get_stop(loaded):
+    assert get_stop(loaded, "HOME") == Stop(
+        id="HOME",
+        code="301",
+        name="Home Park",
+        serves=(Service(route="39A", towards="City Centre"),),
+    )
+
+
+def test_get_stop_that_isnt_in_any_feed(loaded):
+    assert get_stop(loaded, "NOWHERE") is None
 
 
 def test_unknown_stops(loaded):

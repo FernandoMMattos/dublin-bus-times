@@ -14,6 +14,7 @@ from app.profiles import DUBLIN, all_stop_ids
 REFRESH_AT = time(3, 30)
 
 logger = logging.getLogger(__name__)
+
 LOAD_LOCK = threading.Lock()
 
 FEED_URLS = {

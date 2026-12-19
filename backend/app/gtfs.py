@@ -248,6 +248,16 @@ def search_stops(conn: sqlite3.Connection, query: str, limit: int = 20) -> list[
     ]
 
 
+def get_stop(conn: sqlite3.Connection, stop_id: str) -> Stop | None:
+    row = conn.execute(
+        "SELECT code, name FROM gtfs_stops WHERE stop_id = ?", (stop_id,)
+    ).fetchone()
+    if row is None:
+        return None
+    code, name = row
+    return Stop(id=stop_id, code=code, name=name, serves=_serves(conn, stop_id))
+
+
 def _serves(conn: sqlite3.Connection, stop_id: str) -> tuple[Service, ...]:
     rows = conn.execute(
         "SELECT route, towards FROM gtfs_stop_routes WHERE stop_id = ? "

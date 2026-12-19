@@ -229,3 +229,24 @@ def test_stop_search_needs_two_letters(client):
 
 def test_stop_search_needs_a_token(anon_client):
     assert anon_client.get("/stops", params={"q": "home"}).status_code == 401
+
+
+def test_read_one_stop(client, loaded):
+    response = client.get("/stops/WORK")
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": "WORK",
+        "code": "303",
+        "name": "Work Quay",
+        "serves": [{"route": "39A", "towards": "Heading Home"}],
+    }
+
+
+def test_read_an_unknown_stop(client, loaded):
+    response = client.get("/stops/NOWHERE")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "unknown stop"
+
+
+def test_reading_a_stop_needs_a_token(anon_client):
+    assert anon_client.get("/stops/HOME").status_code == 401

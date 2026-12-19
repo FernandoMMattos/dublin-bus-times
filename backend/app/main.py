@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from app.auth import user_for_token
 from app.db import DB_PATH, get_db, init_db
 from app.frontend import frontend_router
-from app.gtfs import Stop, search_stops, unknown_stops, unloaded_stops
+from app.gtfs import Stop, get_stop, search_stops, unknown_stops, unloaded_stops
 from app.live import LiveFeed, fetch_trip_updates
 from app.notify import send, shortcut_link
 from app.planner import Plan, alarm_time, plan
@@ -240,6 +240,14 @@ def read_stops(
     q: Annotated[str, Query(min_length=2, max_length=50)], db: Db
 ) -> list[Stop]:
     return search_stops(db, q)
+
+
+@app.get("/stops/{stop_id}", dependencies=[Depends(current_user)])
+def read_stop(stop_id: str, db: Db) -> Stop:
+    stop = get_stop(db, stop_id)
+    if stop is None:
+        raise HTTPException(status_code=404, detail="unknown stop")
+    return stop
 
 
 @app.get("/plan")
