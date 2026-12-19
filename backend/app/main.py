@@ -62,7 +62,7 @@ def replan(conn: sqlite3.Connection, watch: Watch) -> Plan | None:
 
 def alarm_shortcut(watch: Watch) -> str | None:
     """A link to the Shortcut thgat set this alarm, if the profile names it"""
-    profile = load_profile(PROFILES_DIR / f"{watch.user.id}.yaml")
+    profile = load_profile(PROFILES_DIR / f"{watch.user_id}.yaml")
     name = profile.shortcuts.get(watch.slot)
     return shortcut_link(name) if name else None
 
