@@ -15,6 +15,7 @@ REFRESH_AT = time(3, 30)
 
 logger = logging.getLogger(__name__)
 
+# One load at a time: each replaces every timetable table and needs ~25 MB.
 LOAD_LOCK = threading.Lock()
 
 FEED_URLS = {

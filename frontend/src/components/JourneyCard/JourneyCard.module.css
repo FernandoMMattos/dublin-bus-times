@@ -1,0 +1,22 @@
+.journey {
+  padding: 14px 16px;
+}
+
+.journey + .journey {
+  margin-top: 12px;
+}
+
+.label {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.stops {
+  margin: 0 0 4px;
+}
+
+.arrow {
+  margin: 0 6px;
+  color: var(--secondary);
+}

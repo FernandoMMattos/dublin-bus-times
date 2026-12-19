@@ -277,7 +277,7 @@ def unknown_stops(conn: sqlite3.Connection, stop_ids: set[str]) -> set[str]:
 
 
 def unloaded_stops(conn: sqlite3.Connection, stop_ids: set[str]) -> set[str]:
-    """The stops tjat are in a feed but have no times loaded yet."""
+    """The stops that are in a feed but have no times loaded yet."""
     marks = ", ".join("?" for _ in stop_ids)
     rows = conn.execute(
         f"""

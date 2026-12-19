@@ -10,6 +10,8 @@ export default defineConfig({
     proxy: {
       "/schedule": backend,
       "/plan": backend,
+      "/profile": backend,
+      "/stops": backend,
       "/health": backend,
     },
   },
