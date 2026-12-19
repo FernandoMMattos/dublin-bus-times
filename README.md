@@ -53,7 +53,7 @@ The planner compares every journey in my profile, allows for the walk at both en
 ## Tech
 
 | Part | Built with |
-|---|---|
+| --- | --- |
 | Backend | Python 3.14, FastAPI, Pydantic, SQLite, uv, pytest, Ruff |
 | Frontend | React 19, TypeScript, Vite, CSS Modules, Vitest, oxlint, Prettier |
 | Hosting | Multi-stage Docker build on Fly.io |
@@ -109,7 +109,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 and sign in with your token. The API docs are at http://127.0.0.1:8000/docs.
+Open <http://localhost:5173> and sign in with your token. The API docs are at <http://127.0.0.1:8000/docs>.
 
 ### Tests
 

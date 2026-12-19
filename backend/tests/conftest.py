@@ -43,20 +43,25 @@ STOPS = (
     "TEST0002,1010,Upper Main Street,53.36,-6.26\n"
     'TEST0003,202,"Bridge Road, Northside",53.34,-6.25\n'
     "LUAS0001,,Harbour Square,53.34,-6.24\n"
+    "HOME,301,Home Park,53.33,-6.27\n"
+    "MIDDLE,302,Park Lane,53.34,-6.27\n"
+    "WORK,303,Work Quay,53.35,-6.25\n"
+    "ELSEWHERE,304,Far Away,53.30,-6.30\n"
 )
 
 STOP_TIMES = (
-    "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
-    "T1,06:30:00,06:30:00,HOME,1\n"
-    "T1,06:40:00,06:40:00,MIDDLE,2\n"
-    "T1,06:52:00,06:52:00,WORK,3\n"
-    "T2,25:10:00,25:10:00,HOME,1\n"
-    "T2,25:30:00,25:30:00,WORK,2\n"
-    "T3,07:00:00,07:00:00,ELSEWHERE,1\n"
-    "T3,07:00:00,07:00:00,ELSEWHERE,1\n"
-    "T4,16:00:00,16:00:00,WORK,1\n"
-    "T4,16:20:00,16:20:00,HOME,2\n"
+    "trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type\n"
+    "T1,06:30:00,06:30:00,HOME,1,0\n"
+    "T1,06:40:00,06:40:00,MIDDLE,2,1\n"
+    "T1,06:52:00,06:52:00,WORK,3,1\n"
+    "T2,25:10:00,25:10:00,HOME,1,0\n"
+    "T2,25:30:00,25:30:00,WORK,2,1\n"
+    "T3,07:00:00,07:00:00,ELSEWHERE,1,0\n"
+    "T3,07:00:00,07:00:00,ELSEWHERE,1,0\n"
+    "T4,16:00:00,16:00:00,WORK,1,0\n"
+    "T4,16:20:00,16:20:00,HOME,2,1\n"
 )
+
 TRIPS = (
     "route_id,service_id,trip_id,trip_headsign\n"
     "R1,WEEKDAYS,T1,City Centre\n"
@@ -65,7 +70,9 @@ TRIPS = (
     "R1,UNUSED,T3,Somewhere Else\n"
     "R1,WEEKDAYS,T4,Heading Home\n"
 )
+
 ROUTES = "route_id,route_short_name\nR1,39A\n"
+
 CALENDAR = (
     "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,"
     "start_date,end_date\n"
@@ -73,12 +80,14 @@ CALENDAR = (
     "NIGHTS,0,0,0,0,0,1,1,20261201,20270131\n"
     "UNUSED,1,1,1,1,1,1,1,20261201,20270131\n"
 )
+
 CALENDAR_DATES = (
     "service_id,date,exception_type\n"
     "WEEKDAYS,20261225,2\n"
     "NIGHTS,20261225,1\n"
     "UNUSED,20261225,1\n"
 )
+
 FILES = {
     "stops.txt": STOPS,
     "stop_times.txt": STOP_TIMES,
@@ -87,6 +96,7 @@ FILES = {
     "calendar.txt": CALENDAR,
     "calendar_dates.txt": CALENDAR_DATES,
 }
+
 OUR_STOPS = {"HOME", "WORK"}
 
 

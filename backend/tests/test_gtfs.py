@@ -1,3 +1,4 @@
+import shutil
 from datetime import date, datetime
 
 import pytest
@@ -5,12 +6,14 @@ import pytest
 from app.gtfs import (
     Departure,
     NoTripsError,
+    Service,
     departures,
     find_stops,
     load_feeds,
     parse_date,
     parse_time,
     read_table,
+    search_stops,
     service_time,
     services_on,
 )
@@ -123,6 +126,64 @@ def test_name_search_ignores_case(feed):
 def test_stops_without_code_are_found_by_name(feed):
     stops = find_stops(feed, "harbour")
     assert [stop.code for stop in stops] == [""]
+
+
+def test_saved_stops_list_the_routes_you_can_board_there(loaded):
+    [stop] = search_stops(loaded, "home park")
+    assert stop.id == "HOME"
+    assert stop.code == "301"
+    assert stop.serves == (Service(route="39A", towards="City Centre"),)
+
+
+def test_stops_where_you_can_only_get_off_are_still_saved(loaded):
+    [stop] = search_stops(loaded, "park lane")
+    assert stop.serves == ()
+
+
+def test_every_served_stop_is_saved_not_only_ours(loaded):
+    assert [stop.id for stop in search_stops(loaded, "far away")] == ["ELSEWHERE"]
+
+
+def test_stops_that_no_trip_serves_are_left_out(loaded):
+    assert search_stops(loaded, "main street") == []
+
+
+def test_saved_stop_code_must_match_exactly(loaded):
+    assert [stop.id for stop in search_stops(loaded, "303")] == ["WORK"]
+    assert search_stops(loaded, "30") == []
+
+
+def test_names_that_start_with_the_query_come_first(loaded):
+    assert [stop.id for stop in search_stops(loaded, "PARK")] == ["MIDDLE", "HOME"]
+
+
+def test_a_stop_in_two_feeds_is_saved_once(conn, feed):
+    other = feed.with_name("other.zip")
+    shutil.copy(feed, other)
+    load_feeds(conn, [feed, other], {"HOME", "WORK"})
+
+    [stop] = search_stops(conn, "home park")
+    assert stop.serves == (Service(route="39A", towards="City Centre"),)
+
+
+def test_reloading_forgets_stops_that_are_gone(loaded, feed):
+    loaded.execute("INSERT INTO gtfs_stops VALUES ('OLD', '999', 'Closed Stop')")
+    loaded.execute("INSERT INTO gtfs_stop_routes VALUES ('OLD', '1', 'Nowhere')")
+    load_feeds(loaded, [feed], {"HOME", "WORK"})
+
+    assert search_stops(loaded, "closed stop") == []
+    (routes,) = loaded.execute(
+        "SELECT COUNT(*) FROM gtfs_stop_routes WHERE stop_id = 'OLD'"
+    ).fetchone()
+    assert routes == 0
+
+
+def test_search_returns_at_most_the_limit(loaded):
+    assert len(search_stops(loaded, "a", limit=2)) == 2
+
+
+def test_blank_search_finds_nothing(loaded):
+    assert search_stops(loaded, "   ") == []
 
 
 @pytest.mark.parametrize(

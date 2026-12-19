@@ -140,3 +140,24 @@ def test_users_cannot_see_each_others_profiles(client, anon_client, conn):
     )
 
     assert response.status_code == 404
+
+
+def test_search_stops(client, loaded):
+    response = client.get("/stops", params={"q": "home"})
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "id": "HOME",
+            "code": "301",
+            "name": "Home Park",
+            "serves": [{"route": "39A", "towards": "City Centre"}],
+        }
+    ]
+
+
+def test_stop_search_needs_two_letters(client):
+    assert client.get("/stops", params={"q": "h"}).status_code == 422
+
+
+def test_stop_search_needs_a_token(anon_client):
+    assert anon_client.get("/stops", params={"q": "home"}).status_code == 401

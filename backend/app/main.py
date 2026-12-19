@@ -10,13 +10,14 @@ from pathlib import Path
 from typing import Annotated
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
 from app.auth import user_for_token
 from app.db import DB_PATH, get_db, init_db
 from app.frontend import frontend_router
+from app.gtfs import Stop, search_stops
 from app.live import LiveFeed, fetch_trip_updates
 from app.notify import send, shortcut_link
 from app.planner import Plan, alarm_time, plan
@@ -205,6 +206,13 @@ def read_profile(profile: CurrentProfile) -> Profile:
 def put_profile(profile: Profile, db: Db, user: User) -> Profile:
     save_profile(db, user, profile)
     return profile
+
+
+@app.get("/stops", dependencies=[Depends(current_user)])
+def read_stops(
+    q: Annotated[str, Query(min_length=2, max_length=50)], db: Db
+) -> list[Stop]:
+    return search_stops(db, q)
 
 
 @app.get("/plan")

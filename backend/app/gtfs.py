@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
+from typing import NamedTuple
 
 from app.profiles import DUBLIN
 
@@ -17,10 +18,17 @@ def read_table(feed: Path, name: str) -> Iterator[dict[str, str]]:
 
 
 @dataclass(frozen=True)
+class Service:
+    route: str
+    towards: str
+
+
+@dataclass(frozen=True)
 class Stop:
     id: str
     code: str
     name: str
+    serves: tuple[Service, ...] = ()
 
 
 def find_stops(feed: Path, query: str) -> list[Stop]:
@@ -49,15 +57,32 @@ SCHEMA = [
     service_id TEXT PRIMARY KEY,
     days TEXT NOT NULL,
     start_date TEXT NOT NULL,
-    end_date TEXT NOT NULL
-    )""",
+    end_date TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS gtfs_calendar_dates (
     service_id TEXT NOT NULL,
     date TEXT NOT NULL,
     exception_type INTEGER NOT NULL,
     PRIMARY KEY (service_id, date))""",
+    """CREATE TABLE IF NOT EXISTS gtfs_stops (
+    stop_id TEXT PRIMARY KEY,
+    code TEXT NOT NULL,
+    name TEXT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS gtfs_stop_routes (
+    stop_id TEXT NOT NULL,
+    route TEXT NOT NULL,
+    towards TEXT NOT NULL,
+    PRIMARY KEY (stop_id, route, towards))""",
 ]
-TABLES = ["gtfs_stop_times", "gtfs_trips", "gtfs_calendar", "gtfs_calendar_dates"]
+
+TABLES = [
+    "gtfs_stop_times",
+    "gtfs_trips",
+    "gtfs_calendar",
+    "gtfs_calendar_dates",
+    "gtfs_stops",
+    "gtfs_stop_routes",
+]
+
 WEEKDAYS = [
     "monday",
     "tuesday",
@@ -94,19 +119,38 @@ def load_feeds(
     return counts
 
 
+class _Trip(NamedTuple):
+    service_id: str
+    route: str
+    headsign: str
+
+
 def _load_feed(conn: sqlite3.Connection, feed: Path, stop_ids: set[str]) -> int:
     def ns(value: str) -> str:
         return f"{feed.stem}:{value}"
 
-    stop_times = [
-        row for row in read_table(feed, "stop_times") if row["stop_id"] in stop_ids
-    ]
-    trips_ids = {row["trip_id"] for row in stop_times}
-    trips = [row for row in read_table(feed, "trips") if row["trip_id"] in trips_ids]
-    service_ids = {row["service_id"] for row in trips}
     routes = {
         row["route_id"]: row["route_short_name"] for row in read_table(feed, "routes")
     }
+    all_trips = {
+        row["trip_id"]: _Trip(
+            row["service_id"], routes[row["route_id"]], row.get("trip_headsign", "")
+        )
+        for row in read_table(feed, "trips")
+    }
+
+    stop_times = []
+    serves: dict[str, set[tuple[str, str]]] = {}
+    for row in read_table(feed, "stop_times"):
+        trip = all_trips[row["trip_id"]]
+        boardable = serves.setdefault(row["stop_id"], set())
+        if row.get("pickup_type") != "1":
+            boardable.add((trip.route, trip.headsign))
+        if row["stop_id"] in stop_ids:
+            stop_times.append(row)
+
+    trips = {row["trip_id"]: all_trips[row["trip_id"]] for row in stop_times}
+    service_ids = {trip.service_id for trip in trips.values()}
 
     conn.executemany(
         "INSERT INTO gtfs_stop_times VALUES (?, ?, ?, ?, ?)",
@@ -124,13 +168,8 @@ def _load_feed(conn: sqlite3.Connection, feed: Path, stop_ids: set[str]) -> int:
     conn.executemany(
         "INSERT INTO gtfs_trips VALUES (?, ?, ?, ?)",
         [
-            (
-                ns(row["trip_id"]),
-                ns(row["service_id"]),
-                routes[row["route_id"]],
-                row.get("trip_headsign", ""),
-            )
-            for row in trips
+            (ns(trip_id), ns(trip.service_id), trip.route, trip.headsign)
+            for trip_id, trip in trips.items()
         ],
     )
     conn.executemany(
@@ -154,7 +193,51 @@ def _load_feed(conn: sqlite3.Connection, feed: Path, stop_ids: set[str]) -> int:
             if row["service_id"] in service_ids
         ],
     )
+    conn.executemany(
+        "INSERT OR IGNORE INTO gtfs_stops VALUES (?, ?, ?)",
+        [
+            (row["stop_id"], row.get("stop_code", ""), row["stop_name"])
+            for row in read_table(feed, "stops")
+            if row["stop_id"] in serves
+        ],
+    )
+    conn.executemany(
+        "INSERT OR IGNORE INTO gtfs_stop_routes VALUES (?, ?, ?)",
+        [
+            (stop_id, route, towards)
+            for stop_id, pairs in serves.items()
+            for route, towards in pairs
+        ],
+    )
     return len(trips)
+
+
+def search_stops(conn: sqlite3.Connection, query: str, limit: int = 20) -> list[Stop]:
+    """Stops whose code is the query, then names that start with it, then the rest."""
+    query = query.strip().lower()
+    if not query:
+        return []
+    rows = conn.execute(
+        """
+        SELECT stop_id, code, name FROM gtfs_stops
+        WHERE code = :query OR instr(lower(name), :query) > 0
+        ORDER BY code != :query, instr(lower(name), :query) != 1, name, code
+        LIMIT :limit""",
+        {"query": query, "limit": limit},
+    ).fetchall()
+    return [
+        Stop(id=stop_id, code=code, name=name, serves=_serves(conn, stop_id))
+        for stop_id, code, name in rows
+    ]
+
+
+def _serves(conn: sqlite3.Connection, stop_id: str) -> tuple[Service, ...]:
+    rows = conn.execute(
+        "SELECT route, towards FROM gtfs_stop_routes WHERE stop_id = ? "
+        "ORDER BY route, towards",
+        (stop_id,),
+    ).fetchall()
+    return tuple(Service(route, towards) for route, towards in rows)
 
 
 def services_on(conn: sqlite3.Connection, day: date) -> set[str]:
