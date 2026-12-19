@@ -3,6 +3,7 @@ from datetime import date, datetime
 
 import pytest
 
+from app import gtfs
 from app.gtfs import (
     Departure,
     NoTripsError,
@@ -101,6 +102,21 @@ def test_reloading_replaces_instead_of_duplicating(loaded, feed):
 
     (count,) = loaded.execute("SELECT COUNT(*) FROM gtfs_stop_times").fetchone()
     assert count == 6
+
+
+def test_feeds_are_read_before_the_database_is_locked(loaded, feed, monkeypatch):
+    in_transaction = []
+    real_read_table = gtfs.read_table
+
+    def spy(feed, name):
+        in_transaction.append(loaded.in_transaction)
+        return real_read_table(feed, name)
+
+    monkeypatch.setattr(gtfs, "read_table", spy)
+    load_feeds(loaded, [feed], {"HOME", "WORK"})
+
+    assert len(in_transaction) == 6  # one read per GTFS file
+    assert not any(in_transaction)
 
 
 def test_rows_are_keyed_by_header(feed):

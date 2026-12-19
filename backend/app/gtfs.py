@@ -107,16 +107,50 @@ class NoTripsError(Exception):
     """None of the feeds has a trip serving the given stops."""
 
 
+@dataclass(frozen=True)
+class _FeedRows:
+    """One feed's rows, read and ready to insert."""
+
+    stop_times: list[tuple]
+    trips: list[tuple]
+    calendar: list[tuple]
+    calendar_dates: list[tuple]
+    stops: list[tuple]
+    stop_routes: list[tuple]
+
+
 def load_feeds(
     conn: sqlite3.Connection, feeds: list[Path], stop_ids: set[str]
 ) -> dict[str, int]:
+    # Reading takes about 20 s, writing well under one. Reading first keeps the
+    # database free for alarms and schedule changes in the meantime.
+    feed_rows = {feed.stem: _read_feed(feed, stop_ids) for feed in feeds}
+    counts = {name: len(rows.trips) for name, rows in feed_rows.items()}
+    if not any(counts.values()):
+        raise NoTripsError("no trips serve these stops")
+
     with conn:
         for table in TABLES:
             conn.execute(f"DELETE FROM {table}")
-        counts = {feed.stem: _load_feed(conn, feed, stop_ids) for feed in feeds}
-        if not any(counts.values()):
-            raise NoTripsError("no trips serve these stops")
+        for rows in feed_rows.values():
+            _insert(conn, rows)
     return counts
+
+
+def _insert(conn: sqlite3.Connection, rows: _FeedRows) -> None:
+    conn.executemany(
+        "INSERT INTO gtfs_stop_times VALUES (?, ?, ?, ?, ?)", rows.stop_times
+    )
+    conn.executemany("INSERT INTO gtfs_trips VALUES (?, ?, ?, ?)", rows.trips)
+    conn.executemany("INSERT INTO gtfs_calendar VALUES (?, ?, ?, ?)", rows.calendar)
+    conn.executemany(
+        "INSERT INTO gtfs_calendar_dates VALUES (?, ?, ?)", rows.calendar_dates
+    )
+    # A stop in more than one feed is saved once, with the routes from all of them.
+    conn.executemany("INSERT OR IGNORE INTO gtfs_stops VALUES (?, ?, ?)", rows.stops)
+    conn.executemany(
+        "INSERT OR IGNORE INTO gtfs_stop_routes VALUES (?, ?, ?)", rows.stop_routes
+    )
 
 
 class _Trip(NamedTuple):
@@ -125,7 +159,7 @@ class _Trip(NamedTuple):
     headsign: str
 
 
-def _load_feed(conn: sqlite3.Connection, feed: Path, stop_ids: set[str]) -> int:
+def _read_feed(feed: Path, stop_ids: set[str]) -> _FeedRows:
     def ns(value: str) -> str:
         return f"{feed.stem}:{value}"
 
@@ -144,7 +178,7 @@ def _load_feed(conn: sqlite3.Connection, feed: Path, stop_ids: set[str]) -> int:
     for row in read_table(feed, "stop_times"):
         trip = all_trips[row["trip_id"]]
         boardable = serves.setdefault(row["stop_id"], set())
-        if row.get("pickup_type") != "1":
+        if row.get("pickup_type") != "1":  # 1 = no boarding, like the end of the line
             boardable.add((trip.route, trip.headsign))
         if row["stop_id"] in stop_ids:
             stop_times.append(row)
@@ -152,9 +186,8 @@ def _load_feed(conn: sqlite3.Connection, feed: Path, stop_ids: set[str]) -> int:
     trips = {row["trip_id"]: all_trips[row["trip_id"]] for row in stop_times}
     service_ids = {trip.service_id for trip in trips.values()}
 
-    conn.executemany(
-        "INSERT INTO gtfs_stop_times VALUES (?, ?, ?, ?, ?)",
-        [
+    return _FeedRows(
+        stop_times=[
             (
                 ns(row["trip_id"]),
                 row["stop_id"],
@@ -164,17 +197,11 @@ def _load_feed(conn: sqlite3.Connection, feed: Path, stop_ids: set[str]) -> int:
             )
             for row in stop_times
         ],
-    )
-    conn.executemany(
-        "INSERT INTO gtfs_trips VALUES (?, ?, ?, ?)",
-        [
+        trips=[
             (ns(trip_id), ns(trip.service_id), trip.route, trip.headsign)
             for trip_id, trip in trips.items()
         ],
-    )
-    conn.executemany(
-        "INSERT INTO gtfs_calendar VALUES (?, ?, ?, ?)",
-        [
+        calendar=[
             (
                 ns(row["service_id"]),
                 "".join(row[day] for day in WEEKDAYS),
@@ -184,32 +211,22 @@ def _load_feed(conn: sqlite3.Connection, feed: Path, stop_ids: set[str]) -> int:
             for row in read_table(feed, "calendar")
             if row["service_id"] in service_ids
         ],
-    )
-    conn.executemany(
-        "INSERT INTO gtfs_calendar_dates VALUES (?, ?, ?)",
-        [
+        calendar_dates=[
             (ns(row["service_id"]), parse_date(row["date"]), int(row["exception_type"]))
             for row in read_table(feed, "calendar_dates")
             if row["service_id"] in service_ids
         ],
-    )
-    conn.executemany(
-        "INSERT OR IGNORE INTO gtfs_stops VALUES (?, ?, ?)",
-        [
+        stops=[
             (row["stop_id"], row.get("stop_code", ""), row["stop_name"])
             for row in read_table(feed, "stops")
             if row["stop_id"] in serves
         ],
-    )
-    conn.executemany(
-        "INSERT OR IGNORE INTO gtfs_stop_routes VALUES (?, ?, ?)",
-        [
+        stop_routes=[
             (stop_id, route, towards)
             for stop_id, pairs in serves.items()
             for route, towards in pairs
         ],
     )
-    return len(trips)
 
 
 def search_stops(conn: sqlite3.Connection, query: str, limit: int = 20) -> list[Stop]:
