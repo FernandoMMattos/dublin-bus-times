@@ -4,7 +4,15 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.profiles import Journey, Profile, Shift, load_profile
+from app.profiles import (
+    Journey,
+    Profile,
+    Shift,
+    all_stop_ids,
+    get_profile,
+    load_profile,
+    save_profile,
+)
 
 EXAMPLE_PROFILE = Path(__file__).parent.parent / "profiles" / "example.yaml"
 
@@ -77,6 +85,7 @@ def test_misspelled_weekday_is_rejected():
                 "name": "test",
                 "shifts": {
                     "morning": {"default": "07:00", "overrides": {"sundy": "08:00"}},
+                    "evening": {"default": "14:00"},
                 },
                 "journeys": JOURNEYS,
             }
@@ -117,3 +126,50 @@ def test_shortcuts_are_named_per_shift(profile):
     assert Profile.model_validate(data).shortcuts == {
         Shift.MORNING: "Bus alarm (morning)"
     }
+
+
+def test_profile_needs_times_for_every_shift():
+    with pytest.raises(ValidationError, match="missing times for: evening"):
+        Profile.model_validate(
+            {
+                "name": "test",
+                "shifts": {"morning": {"default": "07:00"}},
+                "journeys": JOURNEYS,
+            }
+        )
+
+
+def test_walks_over_two_hours_are_rejected():
+    with pytest.raises(ValidationError):
+        Journey(**{**JOURNEYS[0], "minutes_to_stop": 121})
+
+
+def test_at_most_ten_journeys(profile):
+    with pytest.raises(ValidationError):
+        Profile.model_validate({**profile.model_dump(), "journeys": JOURNEYS * 11})
+
+
+def test_saved_profile_comes_back_the_same(conn, profile):
+    save_profile(conn, "me", profile)
+    assert get_profile(conn, "me") == profile
+
+
+def test_saving_again_replaces_the_profile(conn, profile):
+    save_profile(conn, "me", profile)
+    changed = profile.model_copy(update={"name": "changed"})
+
+    save_profile(conn, "me", changed)
+
+    assert get_profile(conn, "me") == changed
+
+
+def test_someone_without_a_profile_gets_none(conn):
+    assert get_profile(conn, "nobody") is None
+
+
+def test_stops_come_from_every_profile(conn, profile):
+    gym = Journey(**{**JOURNEYS[0], "board": "GYM"})
+    save_profile(conn, "me", profile)
+    save_profile(conn, "friend", profile.model_copy(update={"journeys": [gym]}))
+
+    assert all_stop_ids(conn) == {"HOME", "WORK", "GYM"}

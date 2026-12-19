@@ -8,12 +8,19 @@ from pathlib import Path
 import httpx
 from google.transit.gtfs_realtime_pb2 import FeedMessage, TripDescriptor
 
-from app.auth import create_user, reset_token
+from app.auth import create_user, reset_token, user_exists
 from app.db import DB_PATH, init_db
 from app.gtfs import NoTripsError, find_stops, load_feeds
 from app.live import fetch_trip_updates
 from app.notify import send, shortcut_link
-from app.profiles import DUBLIN, Profile, load_profile
+from app.profiles import (
+    DUBLIN,
+    Profile,
+    all_stop_ids,
+    get_profile,
+    load_profile,
+    save_profile,
+)
 from app.refresh import refresh_feeds
 
 
@@ -81,21 +88,25 @@ def main() -> None:
     find.add_argument("feed", type=Path)
     find.add_argument("query")
 
-    load = commands.add_parser(
-        "load-gtfs", help="load timetables for a profiles's stops"
+    imported = commands.add_parser(
+        "import-profile", help="save a profile from a YAML file for a user"
     )
-    load.add_argument("profile", type=Path)
+    imported.add_argument("user_id")
+    imported.add_argument("profile", type=Path)
+
+    load = commands.add_parser(
+        "load-gtfs", help="load timetables for the stops in everyone's profile"
+    )
     load.add_argument("feeds", type=Path, nargs="+")
 
     live = commands.add_parser(
         "live", help="peek at live updates for a profile's trips"
     )
-    live.add_argument("profile", type=Path)
+    live.add_argument("user_id")
 
     refresh = commands.add_parser(
         "refresh-gtfs", help="download the latest timetables and load them if changed"
     )
-    refresh.add_argument("profiles_dir", type=Path)
     refresh.add_argument("gtfs_dir", type=Path)
     refresh.add_argument("--force", action="store_true", help="load even if unchanged")
 
@@ -137,21 +148,27 @@ def main() -> None:
             if token is None:
                 parser.exit(1, f"No user called '{args.user_id}'.\n")
             show_token(args.user_id, token)
+        elif args.command == "import-profile":
+            if not user_exists(conn, args.user_id):
+                parser.exit(
+                    1, f"No user called '{args.user_id}'. Run create-user first.\n"
+                )
+            save_profile(conn, args.user_id, load_profile(args.profile))
+            print(f"Saved the profile for {args.user_id}.")
         elif args.command == "load-gtfs":
-            profile = load_profile(args.profile)
             try:
-                counts = load_feeds(conn, args.feeds, profile.stop_ids())
+                counts = load_feeds(conn, args.feeds, all_stop_ids(conn))
             except NoTripsError:
                 parser.exit(
                     1,
-                    "No trips found, old timetable kept. Are your profile's stop stop_ids?\n",
+                    "No trips found, old timetable kept. Did you run import-profile?\n",
                 )
             show_counts(counts)
         elif args.command == "refresh-gtfs":
             try:
                 with httpx.Client(timeout=60, follow_redirects=True) as client:
                     counts = refresh_feeds(
-                        conn, client, args.profiles_dir, args.gtfs_dir, force=args.force
+                        conn, client, args.gtfs_dir, force=args.force
                     )
             except NoTripsError:
                 parser.exit(
@@ -167,9 +184,12 @@ def main() -> None:
             if not api_key:
                 parser.exit(
                     1,
-                    "NTA_API_KEY is not set. Run with: uv run --env-file .env python -m app.cli live profiles/me.yaml\n",
+                    "NTA_API_KEY is not set. Run with: uv run --env-file .env python -m app.cli live me\n",
                 )
-            show_live(conn, load_profile(args.profile), fetch_trip_updates(api_key))
+            profile = get_profile(conn, args.user_id)
+            if profile is None:
+                parser.exit(1, f"No profile for '{args.user_id}'.\n")
+            show_live(conn, profile, fetch_trip_updates(api_key))
     finally:
         conn.close()
 

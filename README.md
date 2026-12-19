@@ -48,6 +48,7 @@ The planner compares every journey in my profile, allows for the walk at both en
 - **GTFS times aren't clock times.** A trip at `25:10` belongs to the day before, and times are counted from noon minus 12 hours, so they stay correct when the clocks change.
 - **One small server.** FastAPI serves both the API and the built React app, so there's no CORS and only one thing to deploy. Only trips that use my stops are stored, which keeps the database small.
 - **Private by default.** Only hashes of access tokens are stored, a Content Security Policy limits the page to its own scripts, and my real stops never enter the repo.
+- **It keeps watching after the alarm is set.** Every minute the server checks the plan again. If the bus is cancelled or I need to leave earlier, it sends a push notification through ntfy, and tapping it re-runs the Shortcut to move the alarm.
 
 ## Tech
 
@@ -61,7 +62,7 @@ The planner compares every journey in my profile, allows for the walk at both en
 ```
 backend/
   app/        API, trip planner, GTFS reader, live feed, nightly refresh, admin commands
-  profiles/   stops, walking times and shift times (see example.yaml)
+  profiles/   example.yaml, a profile to copy and import
   tests/
 frontend/
   src/        api/, components/, hooks/, lib/
@@ -83,11 +84,12 @@ cp profiles/example.yaml profiles/me.yaml
 uv run python -m app.cli find-stop data/GTFS_Dublin_Bus.zip "o'connell"
 ```
 
-Put the stop IDs you find into `profiles/me.yaml`, then load the trips that use them and create your user:
+Put the stop IDs you find into `profiles/me.yaml`. Then create your user, save your profile and load the trips that use your stops:
 
 ```sh
-uv run python -m app.cli load-gtfs profiles/me.yaml data/GTFS_Dublin_Bus.zip data/GTFS_LUAS.zip
 uv run python -m app.cli create-user me
+uv run python -m app.cli import-profile me profiles/me.yaml
+uv run python -m app.cli load-gtfs data/GTFS_Dublin_Bus.zip data/GTFS_LUAS.zip
 ```
 
 `create-user` prints your access token once, so save it.
@@ -118,7 +120,6 @@ npx vitest run    # in frontend/
 
 ## What's next
 
-- A push notification if my bus is cancelled or the plan changes after the alarm is set
 - Accounts, so coworkers can use it with their own stops and shifts
 
 ## Data

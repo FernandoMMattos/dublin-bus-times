@@ -89,3 +89,54 @@ def test_users_cannot_see_each_others_schedules(client, anon_client, conn):
     )
 
     assert response.json() == {"days": {}}
+
+
+PROFILE = {
+    "name": "me",
+    "shifts": {"morning": {"default": "07:00"}, "evening": {"default": "14:00"}},
+    "journeys": [
+        {
+            "label": "Bus",
+            "board": "HOME",
+            "alight": "WORK",
+            "minutes_to_stop": 5,
+            "minutes_from_stop": 3,
+        }
+    ],
+}
+
+
+def test_no_profile_yet_is_a_404(client):
+    assert client.get("/profile").status_code == 404
+
+
+def test_put_then_get_profile(client):
+    client.put("/profile", json=PROFILE)
+
+    body = client.get("/profile").json()
+
+    assert body["journeys"][0]["board"] == "HOME"
+    assert body["shifts"]["evening"]["default"] == "14:00:00"
+
+
+def test_profile_missing_a_shift_is_rejected(client):
+    broken = {**PROFILE, "shifts": {"morning": {"default": "07:00"}}}
+
+    assert client.put("/profile", json=broken).status_code == 422
+    assert client.get("/profile").status_code == 404
+
+
+def test_profile_needs_a_token(anon_client):
+    assert anon_client.get("/profile").status_code == 401
+    assert anon_client.put("/profile", json=PROFILE).status_code == 401
+
+
+def test_users_cannot_see_each_others_profiles(client, anon_client, conn):
+    client.put("/profile", json=PROFILE)
+    friend_token = create_user(conn, "friend")
+
+    response = anon_client.get(
+        "/profile", headers={"Authorization": f"Bearer {friend_token}"}
+    )
+
+    assert response.status_code == 404

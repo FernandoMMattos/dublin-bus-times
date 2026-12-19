@@ -4,35 +4,35 @@ from datetime import datetime
 import httpx
 import pytest
 
-from app.profiles import DUBLIN
+from app.profiles import DUBLIN, Profile, save_profile
 from app.refresh import (
     REFRESH_AT,
-    all_stop_ids,
     refresh_feeds,
     refresh_nightly,
     seconds_until,
 )
 
-PROFILE = """\
-name: me
-shifts:
-  morning:
-    default: "07:00"
-journeys:
-  - label: Bus
-    board: HOME
-    alight: WORK
-    minutes_to_stop: 5
-    minutes_from_stop: 5
-"""
+PROFILE = Profile.model_validate(
+    {
+        "name": "me",
+        "shifts": {"morning": {"default": "07:00"}, "evening": {"default": "14:00"}},
+        "journeys": [
+            {
+                "label": "Bus",
+                "board": "HOME",
+                "alight": "WORK",
+                "minutes_to_stop": 5,
+                "minutes_from_stop": 5,
+            }
+        ],
+    }
+)
 
 
-@pytest.fixture
-def profiles_dir(tmp_path):
-    path = tmp_path / "profiles"
-    path.mkdir()
-    (path / "me.yaml").write_text(PROFILE)
-    return path
+@pytest.fixture(autouse=True)
+def my_profile(conn):
+    """The refresh loads trips for the stops in the saved profiles."""
+    save_profile(conn, "me", PROFILE)
 
 
 @pytest.fixture
@@ -52,51 +52,42 @@ def trip_count(conn) -> int:
     return count
 
 
-def test_stops_come_from_every_profile(profiles_dir):
-    other = PROFILE.replace("HOME", "GYM").replace("name: me", "name: friend")
-    (profiles_dir / "friend.yaml").write_text(other)
-
-    assert all_stop_ids(profiles_dir) == {"HOME", "WORK", "GYM"}
-
-
-def test_first_refresh_downloads_and_loads(conn, feed, profiles_dir, gtfs_dir):
-    counts = refresh_feeds(conn, fake_tfi(feed.read_bytes()), profiles_dir, gtfs_dir)
+def test_first_refresh_downloads_and_loads(conn, feed, gtfs_dir):
+    counts = refresh_feeds(conn, fake_tfi(feed.read_bytes()), gtfs_dir)
 
     assert counts == {"GTFS_Dublin_Bus": 3, "GTFS_LUAS": 3}
     assert (gtfs_dir / "GTFS_Dublin_Bus.zip").read_bytes() == feed.read_bytes()
 
 
-def test_unchanged_timetables_are_not_reloaded(conn, feed, profiles_dir, gtfs_dir):
+def test_unchanged_timetables_are_not_reloaded(conn, feed, gtfs_dir):
     client = fake_tfi(feed.read_bytes())
-    refresh_feeds(conn, client, profiles_dir, gtfs_dir)
+    refresh_feeds(conn, client, gtfs_dir)
 
-    assert refresh_feeds(conn, client, profiles_dir, gtfs_dir) is None
+    assert refresh_feeds(conn, client, gtfs_dir) is None
 
 
-def test_force_reloads_unchanged_timetables(conn, feed, profiles_dir, gtfs_dir):
+def test_force_reloads_unchanged_timetables(conn, feed, gtfs_dir):
     client = fake_tfi(feed.read_bytes())
-    refresh_feeds(conn, client, profiles_dir, gtfs_dir)
+    refresh_feeds(conn, client, gtfs_dir)
 
-    counts = refresh_feeds(conn, client, profiles_dir, gtfs_dir, force=True)
+    counts = refresh_feeds(conn, client, gtfs_dir, force=True)
     assert counts == {"GTFS_Dublin_Bus": 3, "GTFS_LUAS": 3}
 
 
-def test_failed_download_keeps_old_timetables(conn, feed, profiles_dir, gtfs_dir):
-    refresh_feeds(conn, fake_tfi(feed.read_bytes()), profiles_dir, gtfs_dir)
+def test_failed_download_keeps_old_timetables(conn, feed, gtfs_dir):
+    refresh_feeds(conn, fake_tfi(feed.read_bytes()), gtfs_dir)
 
     with pytest.raises(httpx.HTTPStatusError):
-        refresh_feeds(conn, fake_tfi(b"", status=503), profiles_dir, gtfs_dir)
+        refresh_feeds(conn, fake_tfi(b"", status=503), gtfs_dir)
     assert trip_count(conn) == 6
 
 
-def test_broken_download_keeps_old_timetable_and_retries(
-    conn, feed, profiles_dir, gtfs_dir
-):
+def test_broken_download_keeps_old_timetable_and_retries(conn, feed, gtfs_dir):
     good = fake_tfi(feed.read_bytes())
-    refresh_feeds(conn, good, profiles_dir, gtfs_dir)
+    refresh_feeds(conn, good, gtfs_dir)
 
     with pytest.raises(zipfile.BadZipFile):
-        refresh_feeds(conn, fake_tfi(b"not a zip"), profiles_dir, gtfs_dir)
+        refresh_feeds(conn, fake_tfi(b"not a zip"), gtfs_dir)
     assert trip_count(conn) == 6
     assert (gtfs_dir / "GTFS_LUAS.zip").read_bytes() == feed.read_bytes()
 

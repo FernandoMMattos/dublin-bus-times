@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 
 from app.gtfs import load_feeds
-from app.profiles import DUBLIN, load_profile
+from app.profiles import DUBLIN, all_stop_ids
 
 REFRESH_AT = time(3, 30)
 
@@ -19,14 +19,6 @@ FEED_URLS = {
     "GTFS_Dublin_Bus.zip": "https://www.transportforireland.ie/transitData/Data/GTFS_Dublin_Bus.zip",
     "GTFS_LUAS.zip": "https://www.transportforireland.ie/transitData/Data/GTFS_LUAS.zip",
 }
-
-
-def all_stop_ids(profiles_dir: Path) -> set[str]:
-    return {
-        stop
-        for path in profiles_dir.glob("*.yaml")
-        for stop in load_profile(path).stop_ids()
-    }
 
 
 def download(client: httpx.Client, url: str, dest: Path) -> None:
@@ -44,7 +36,6 @@ def _same(new: Path, old: Path) -> bool:
 def refresh_feeds(
     conn: sqlite3.Connection,
     client: httpx.Client,
-    profiles_dir: Path,
     gtfs_dir: Path,
     force: bool = False,
 ) -> dict[str, int] | None:
@@ -58,7 +49,7 @@ def refresh_feeds(
     unchanged = all(_same(new, gtfs_dir / new.name) for new in new_files)
     counts = None
     if force or not unchanged:
-        counts = load_feeds(conn, new_files, all_stop_ids(profiles_dir))
+        counts = load_feeds(conn, new_files, all_stop_ids(conn))
 
     for new in new_files:
         new.replace(gtfs_dir / new.name)

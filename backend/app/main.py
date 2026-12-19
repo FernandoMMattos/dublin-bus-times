@@ -20,7 +20,7 @@ from app.frontend import frontend_router
 from app.live import LiveFeed, fetch_trip_updates
 from app.notify import send, shortcut_link
 from app.planner import Plan, alarm_time, plan
-from app.profiles import DUBLIN, Profile, Shift, load_profile
+from app.profiles import DUBLIN, Profile, Shift, get_profile, save_profile
 from app.refresh import REFRESH_AT, refresh_feeds, refresh_nightly
 from app.schedule import DayPlan, get_days, save_days
 from app.watch import Watch, check_watches, rings_at, save_watch, watch_forever
@@ -30,9 +30,6 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 
-PROFILES_DIR = Path(
-    os.environ.get("PROFILES_DIR", Path(__file__).resolve().parent.parent / "profiles")
-)
 GTFS_DIR = os.environ.get("GTFS_DIR")
 FRONTEND_DIR = os.environ.get("FRONTEND_DIR")
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC")
@@ -43,7 +40,7 @@ def refresh_timetables() -> None:
     try:
         init_db(conn)
         with httpx.Client(timeout=60, follow_redirects=True) as client:
-            counts = refresh_feeds(conn, client, PROFILES_DIR, Path(GTFS_DIR))
+            counts = refresh_feeds(conn, client, Path(GTFS_DIR))
     finally:
         conn.close()
     if counts is None:
@@ -53,17 +50,19 @@ def refresh_timetables() -> None:
 
 
 def replan(conn: sqlite3.Connection, watch: Watch) -> Plan | None:
-    profile = load_profile(PROFILES_DIR / f"{watch.user_id}.yaml")
+    profile = get_profile(conn, watch.user_id)
+    if profile is None:
+        raise LookupError(f"no profile for {watch.user_id}")
     live = get_live()
     trips = live.trips() if live is not None else None
     start = profile.shifts[watch.slot].start_on(watch.day)
     return plan(conn, profile.journeys, start, trips)
 
 
-def alarm_shortcut(watch: Watch) -> str | None:
-    """A link to the Shortcut thgat set this alarm, if the profile names it"""
-    profile = load_profile(PROFILES_DIR / f"{watch.user_id}.yaml")
-    name = profile.shortcuts.get(watch.slot)
+def alarm_shortcut(conn: sqlite3.Connection, watch: Watch) -> str | None:
+    """A link to the Shortcut that set this alarm, if the profile names it"""
+    profile = get_profile(conn, watch.user_id)
+    name = profile.shortcuts.get(watch.slot) if profile else None
     return shortcut_link(name) if name else None
 
 
@@ -72,16 +71,14 @@ def check_alarms() -> None:
     try:
         init_db(conn)
         with httpx.Client(timeout=10) as client:
-            (
-                check_watches(
-                    conn,
-                    datetime.now(DUBLIN),
-                    replan=lambda watch: replan(conn, watch),
-                    notify=lambda title, message, click: send(
-                        client, NTFY_TOPIC, title, message, click
-                    ),
-                    shortcut=alarm_shortcut,
+            check_watches(
+                conn,
+                datetime.now(DUBLIN),
+                replan=lambda watch: replan(conn, watch),
+                notify=lambda title, message, click: send(
+                    client, NTFY_TOPIC, title, message, click
                 ),
+                shortcut=lambda watch: alarm_shortcut(conn, watch),
             )
     finally:
         conn.close()
@@ -146,11 +143,11 @@ Live = Annotated[LiveFeed | None, Depends(get_live)]
 User = Annotated[str, Depends(current_user)]
 
 
-def current_profile(user: User) -> Profile:
-    path = PROFILES_DIR / f"{user}.yaml"
-    if not path.exists():
+def current_profile(db: Db, user: User) -> Profile:
+    profile = get_profile(db, user)
+    if profile is None:
         raise HTTPException(status_code=404, detail=f"no profile for {user}")
-    return load_profile(path)
+    return profile
 
 
 CurrentProfile = Annotated[Profile, Depends(current_profile)]
@@ -197,6 +194,17 @@ def read_schedule(start: date, end: date, db: Db, user: User) -> Schedule:
     if end < start:
         raise HTTPException(status_code=400, detail="end must not be before start")
     return Schedule(days=get_days(db, user, start, end))
+
+
+@app.get("/profile")
+def read_profile(profile: CurrentProfile) -> Profile:
+    return profile
+
+
+@app.put("/profile")
+def put_profile(profile: Profile, db: Db, user: User) -> Profile:
+    save_profile(db, user, profile)
+    return profile
 
 
 @app.get("/plan")

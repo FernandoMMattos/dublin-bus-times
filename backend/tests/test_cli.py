@@ -1,7 +1,15 @@
+import sqlite3
+from pathlib import Path
+
 import pytest
 
 from app import cli
+from app.auth import create_user
+from app.db import init_db
 from app.gtfs import NoTripsError
+from app.profiles import get_profile, save_profile
+
+EXAMPLE_PROFILE = Path(__file__).parent.parent / "profiles" / "example.yaml"
 
 
 @pytest.fixture
@@ -14,7 +22,7 @@ def refresh(monkeypatch, tmp_path):
 
         monkeypatch.setattr(cli, "DB_PATH", tmp_path / "test.db")
         monkeypatch.setattr(cli, "refresh_feeds", fake_refresh)
-        monkeypatch.setattr("sys.argv", ["cli", "refresh-gtfs", "profiles", "data"])
+        monkeypatch.setattr("sys.argv", ["cli", "refresh-gtfs", "data"])
         cli.main()
 
     return run
@@ -62,3 +70,47 @@ def test_notify_test_can_run_a_shortcut_when_tapped(notify_test):
 
 def test_notify_test_without_a_shortcut_has_no_link(notify_test):
     assert notify_test() == [None]
+
+
+@pytest.fixture
+def admin(monkeypatch, tmp_path):
+    """Run an admin command on a fresh database that has the user "me"."""
+    db = tmp_path / "test.db"
+    conn = sqlite3.connect(db)
+    init_db(conn)
+    create_user(conn, "me")
+    monkeypatch.setattr(cli, "DB_PATH", db)
+
+    def run(*args: str) -> sqlite3.Connection:
+        monkeypatch.setattr("sys.argv", ["cli", *args])
+        cli.main()
+        return conn
+
+    yield run
+    conn.close()
+
+
+def test_import_profile_saves_it_in_the_database(admin, capsys):
+    conn = admin("import-profile", "me", str(EXAMPLE_PROFILE))
+
+    assert get_profile(conn, "me").name == "example"
+    assert "Saved the profile for me" in capsys.readouterr().out
+
+
+def test_import_profile_needs_an_existing_user(admin, capsys):
+    with pytest.raises(SystemExit) as error:
+        admin("import-profile", "nobody", str(EXAMPLE_PROFILE))
+
+    assert error.value.code == 1
+    assert "create-user" in capsys.readouterr().err
+
+
+def test_load_gtfs_loads_trips_for_the_saved_stops(admin, feed, capsys):
+    conn = admin("import-profile", "me", str(EXAMPLE_PROFILE))
+    profile = get_profile(conn, "me")
+    bus = profile.journeys[0].model_copy(update={"board": "HOME", "alight": "WORK"})
+    save_profile(conn, "me", profile.model_copy(update={"journeys": [bus]}))
+
+    admin("load-gtfs", str(feed))
+
+    assert "feed: 3 trips" in capsys.readouterr().out

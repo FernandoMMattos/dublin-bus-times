@@ -1,13 +1,13 @@
-from datetime import time
+from datetime import date, datetime, time
 
 import httpx
 import pytest
 from google.transit.gtfs_realtime_pb2 import FeedMessage, TripDescriptor
 
 from app.live import LiveFeed
-from app.main import app, current_profile, get_live
-from app.profiles import Journey, Profile, Shift, ShiftTimes
-from app.watch import load_watches
+from app.main import alarm_shortcut, app, get_live, replan
+from app.profiles import DUBLIN, Journey, Profile, Shift, ShiftTimes, save_profile
+from app.watch import Watch, load_watches
 
 PROFILE = Profile(
     name="me",
@@ -30,7 +30,7 @@ MONDAY = "2026-12-14"
 
 @pytest.fixture
 def planner(client, loaded):
-    app.dependency_overrides[current_profile] = lambda: PROFILE
+    save_profile(loaded, "me", PROFILE)
     app.dependency_overrides[get_live] = lambda: LiveFeed(FeedMessage)
     return client
 
@@ -82,9 +82,7 @@ def test_plan_needs_a_token(anon_client):
     assert get_plan(anon_client, "morning").status_code == 401
 
 
-def test_missing_profile_is_a_404(client, monkeypatch, tmp_path):
-    monkeypatch.setattr("app.main.PROFILES_DIR", tmp_path)
-
+def test_missing_profile_is_a_404(client):
     response = get_plan(client, "morning")
 
     assert response.status_code == 404
@@ -149,3 +147,40 @@ def test_plan_without_watch_remembers_nothing(planner, conn):
     get_plan(planner, "morning")
 
     assert load_watches(conn) == []
+
+
+# The watcher's helpers in main.py
+MORNING_ALARM = Watch(
+    "me",
+    date(2026, 12, 14),
+    Shift.MORNING,
+    datetime(2026, 12, 14, 6, 25, tzinfo=DUBLIN),
+)
+
+
+def test_replan_uses_the_saved_profile(loaded, monkeypatch):
+    monkeypatch.setattr("app.main.get_live", lambda: None)
+    save_profile(loaded, "me", PROFILE)
+
+    best = replan(loaded, MORNING_ALARM)
+
+    assert f"{best.leave_at:%H:%M}" == "06:25"
+
+
+def test_replan_without_a_profile_fails_loudly(conn):
+    with pytest.raises(LookupError):
+        replan(conn, MORNING_ALARM)
+
+
+def test_alarm_shortcut_runs_the_shortcut_for_that_shift(conn):
+    shortcuts = {Shift.MORNING: "Bus alarm (morning)"}
+    save_profile(conn, "me", PROFILE.model_copy(update={"shortcuts": shortcuts}))
+
+    link = alarm_shortcut(conn, MORNING_ALARM)
+
+    assert link == "shortcuts://run-shortcut?name=Bus%20alarm%20%28morning%29"
+
+
+def test_alarm_shortcut_is_none_if_the_profile_names_none(conn):
+    save_profile(conn, "me", PROFILE)
+    assert alarm_shortcut(conn, MORNING_ALARM) is None

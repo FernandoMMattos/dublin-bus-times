@@ -38,3 +38,8 @@ def reset_token(conn: sqlite3.Connection, user_id: str) -> str | None:
             (hash_token(token), user_id),
         )
     return token if cursor.rowcount == 1 else None
+
+
+def user_exists(conn: sqlite3.Connection, user_id: str) -> bool:
+    row = conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone()
+    return row is not None

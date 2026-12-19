@@ -26,7 +26,6 @@ COPY --from=frontend /frontend/dist ./frontend
 
 ENV PATH="/app/.venv/bin:$PATH" \
     DB_PATH=/data/bus_alarm.db \
-    PROFILES_DIR=/data/profiles \
     GTFS_DIR=/data/gtfs \
     FRONTEND_DIR=/app/frontend
 
