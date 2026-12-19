@@ -6,7 +6,7 @@ import {
   isoDate,
   mondayOf,
   weekLabel,
-} from "../../lib/dates"
+} from "../../lib/dates/dates"
 import { getDays, saveDays, type DayPlan, type Days } from "../../api/schedule"
 import { UnauthorizedError } from "../../api/client"
 import DayRow from "../DayRow/DayRow"

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
-import type { Profile, ShiftTimes } from "../api/profile"
-import { allTimesSet, setOverride, tidyProfile } from "./shifts"
+import type { Profile, ShiftTimes } from "../../api/profile"
+import { allTimesSet, setOverride, tidyProfile } from "../shifts/shifts"
 
 const MORNING: ShiftTimes = { default: "07:00", overrides: { sunday: "08:00" } }
 

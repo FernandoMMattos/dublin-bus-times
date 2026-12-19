@@ -1,4 +1,4 @@
-import { isoDate } from "../lib/dates"
+import { isoDate } from "../lib/dates/dates"
 import { request } from "./client"
 
 export type DayPlan = "morning" | "evening" | "off"

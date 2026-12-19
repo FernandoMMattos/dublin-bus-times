@@ -7,33 +7,19 @@
   text-transform: uppercase;
 }
 
-.shifts,
 .journeys {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   margin: 0 0 24px;
   padding: 0;
   list-style: none;
 }
 
-.shift {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 11px 16px;
-}
-
-.shift + .shift::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 16px;
-  border-top: 0.5px solid var(--separator);
-}
-
-.times {
-  color: var(--secondary);
-  text-align: right;
+.add {
+  width: 100%;
+  padding: 12px 16px;
+  text-align: left;
 }
 
 .message {

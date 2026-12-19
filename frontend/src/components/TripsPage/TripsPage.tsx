@@ -4,17 +4,23 @@ import {
   getProfile,
   saveProfile,
   stopIds,
+  type Journey,
   type Profile,
   type Shift,
   type ShiftTimes,
 } from "../../api/profile"
-import { getStops, type StopsById } from "../../api/stops"
-import { allTimesSet, tidyProfile } from "../../lib/shifts"
+import { getStops, type Stop, type StopsById } from "../../api/stops"
+import { allTimesSet, tidyProfile } from "../../lib/shifts/shifts"
 import JourneyCard from "../JourneyCard/JourneyCard"
 import ShiftEditor from "../ShiftEditor/ShiftEditor"
+import JourneyEditor from "../JourneyEditor/JourneyEditor"
 import styles from "./TripsPage.module.css"
 
 type Status = "loading" | "ready" | "saving" | "failed"
+
+type Editing = number | "new" | null
+
+const MAX_JOURNEYS = 10
 
 const SHIFTS: { shift: Shift; label: string }[] = [
   { shift: "morning", label: "Morning shift" },
@@ -32,6 +38,7 @@ export default function TripsPage({ onUnauthorized, showToast }: Props) {
   const [saved, setSaved] = useState<Profile | null>(null)
   const [draft, setDraft] = useState<Profile | null>(null)
   const [stops, setStops] = useState<StopsById>({})
+  const [editing, setEditing] = useState<Editing>(null)
 
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(saved)
 
@@ -68,6 +75,29 @@ export default function TripsPage({ onUnauthorized, showToast }: Props) {
   function changeShift(shift: Shift, times: ShiftTimes) {
     if (!draft) return
     setDraft({ ...draft, shifts: { ...draft.shifts, [shift]: times } })
+  }
+
+  function addStop(stop: Stop) {
+    setStops((stops) => ({ ...stops, [stop.id]: stop }))
+  }
+
+  function finishEditing(journey: Journey) {
+    if (!draft) return
+    const journeys =
+      editing === "new"
+        ? [...draft.journeys, journey]
+        : draft.journeys.map((old, index) =>
+            index === editing ? journey : old,
+          )
+    setDraft({ ...draft, journeys })
+    setEditing(null)
+  }
+
+  function removeJourney() {
+    if (!draft) return
+    const journeys = draft.journeys.filter((_, index) => index !== editing)
+    setDraft({ ...draft, journeys })
+    setEditing(null)
   }
 
   async function save() {
@@ -120,15 +150,58 @@ export default function TripsPage({ onUnauthorized, showToast }: Props) {
 
         <h2 className={styles.heading}>Journeys</h2>
         <ul className={styles.journeys}>
-          {draft.journeys.map((journey, index) => (
-            <JourneyCard key={index} journey={journey} stops={stops} />
-          ))}
+          {draft.journeys.map((journey, index) =>
+            editing === index ? (
+              <JourneyEditor
+                key={index}
+                journey={journey}
+                stops={stops}
+                onFoundStop={addStop}
+                onDone={finishEditing}
+                onCancel={() => setEditing(null)}
+                onRemove={draft.journeys.length > 1 ? removeJourney : undefined}
+              />
+            ) : (
+              <JourneyCard
+                key={index}
+                journey={journey}
+                stops={stops}
+                onEdit={editing === null ? () => setEditing(index) : undefined}
+              />
+            ),
+          )}
+
+          {editing === "new" && (
+            <JourneyEditor
+              journey={null}
+              stops={stops}
+              onFoundStop={addStop}
+              onDone={finishEditing}
+              onCancel={() => setEditing(null)}
+            />
+          )}
+
+          {editing === null && draft.journeys.length < MAX_JOURNEYS && (
+            <li>
+              <button
+                className={`card ${styles.add}`}
+                onClick={() => setEditing("new")}
+              >
+                + Add journey
+              </button>
+            </li>
+          )}
         </ul>
       </div>
 
       <button
         className="primary"
-        disabled={!hasChanges || !allTimesSet(draft) || status !== "ready"}
+        disabled={
+          !hasChanges ||
+          !allTimesSet(draft) ||
+          editing !== null ||
+          status !== "ready"
+        }
         onClick={save}
       >
         {status === "saving" ? "Saving..." : "Save"}

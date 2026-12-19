@@ -1,6 +1,6 @@
 import { WEEKDAYS, type ShiftTimes, type Weekday } from "../../api/profile"
-import { dayName } from "../../lib/format"
-import { setOverride } from "../../lib/shifts"
+import { dayName } from "../../lib/format/format"
+import { setOverride } from "../../lib/shifts/shifts"
 import styles from "./ShiftEditor.module.css"
 
 type Props = {
@@ -20,7 +20,7 @@ export default function ShiftEditor({ label, times, onChange }: Props) {
         <input
           className={styles.time}
           type="time"
-          aria-label={`${label}: usual start`}
+          aria-label={`${label}: Usual start`}
           value={times.default}
           onChange={(event) =>
             onChange({ ...times, default: event.target.value })

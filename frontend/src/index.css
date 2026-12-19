@@ -11,6 +11,7 @@
   --material: rgba(255, 255, 255, 0.8);
   --blue: #007aff;
   --orange: #ff9500;
+  --red: #ff3b30;
   --indigo: #5856d6;
 }
 
@@ -25,6 +26,7 @@
     --material: rgba(44, 44, 46, 0.8);
     --blue: #0a84ff;
     --orange: #ff9f0a;
+    --red: #ff453a;
     --indigo: #7d7aff;
   }
 }

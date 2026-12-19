@@ -1,5 +1,5 @@
 import type { DayPlan } from "../../api/schedule"
-import { isoDate, shortDate, weekdayName } from "../../lib/dates"
+import { isoDate, shortDate, weekdayName } from "../../lib/dates/dates"
 import ShiftPicker from "../ShiftPicker/ShiftPicker"
 import styles from "./DayRow.module.css"
 

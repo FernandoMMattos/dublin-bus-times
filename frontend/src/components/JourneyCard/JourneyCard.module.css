@@ -2,8 +2,15 @@
   padding: 14px 16px;
 }
 
-.journey + .journey {
-  margin-top: 12px;
+.top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.edit {
+  font-size: 15px;
 }
 
 .label {

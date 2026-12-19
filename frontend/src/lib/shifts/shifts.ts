@@ -1,6 +1,11 @@
-import type { Profile } from "./../api/profile"
-import { WEEKDAYS, type ShiftTimes, type Weekday } from "../api/profile"
-import { shortTime } from "./format"
+import {
+  WEEKDAYS,
+  type ShiftTimes,
+  type Weekday,
+  type Profile,
+} from "../../api/profile"
+import { shortTime } from "../format/format"
+
 
 type Overrides = ShiftTimes["overrides"]
 

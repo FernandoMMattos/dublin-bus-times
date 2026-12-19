@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { dayName, shortTime, stopLabel } from "./format"
+import { dayName, servicesLabel, shortTime, stopLabel } from "./format"
 
 const STOP = { id: "X1", code: "1234", name: "Main Street", serves: [] }
 
@@ -30,5 +30,19 @@ describe("stopLabel", () => {
 
   test("says when a stop is gone from the timetables", () => {
     expect(stopLabel(null)).toBe("Unknown stop")
+  })
+})
+
+describe("servicesLabel", () => {
+  test("lists each route and where it's going", () => {
+    const serves = [
+      { route: "74", towards: "Eden Quay" },
+      { route: "151", towards: "Docklands" },
+    ]
+    expect(servicesLabel(serves)).toBe("74 to Eden Quay · 151 to Docklands")
+  })
+
+  test("is empty for a stop with no routes", () => {
+    expect(servicesLabel([])).toBe("")
   })
 })

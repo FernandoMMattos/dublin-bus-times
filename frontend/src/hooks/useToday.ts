@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { isoDate } from "../lib/dates"
+import { isoDate } from "../lib/dates/dates"
 
 export function useToday(): Date {
   const [today, setToday] = useState(() => new Date())
