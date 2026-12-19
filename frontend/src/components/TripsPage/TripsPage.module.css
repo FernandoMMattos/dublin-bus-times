@@ -16,6 +16,10 @@
   list-style: none;
 }
 
+.empty {
+  padding: 0 16px;
+}
+
 .add {
   width: 100%;
   padding: 12px 16px;

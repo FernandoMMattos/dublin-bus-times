@@ -55,7 +55,6 @@ class Journey(BaseModel):
 
 
 class Profile(BaseModel):
-    name: str
     shifts: dict[Shift, ShiftTimes]
     journeys: list[Journey] = Field(min_length=1, max_length=10)
     shortcuts: dict[Shift, str] = {}

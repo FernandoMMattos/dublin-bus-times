@@ -161,7 +161,7 @@ def main() -> None:
             except NoTripsError:
                 parser.exit(
                     1,
-                    "No trips found, old timetable kept. Did you run import-profile?\n",
+                    "No trips found, old timetable kept. Check the stop IDs in the profiles.\n",
                 )
             show_counts(counts)
         elif args.command == "refresh-gtfs":
@@ -173,7 +173,7 @@ def main() -> None:
             except NoTripsError:
                 parser.exit(
                     1,
-                    "No trips found, old timetable kept. Check your profile's stop IDS.\n",
+                    "No trips found, old timetable kept. Check the stop IDs in the profiles.\n",
                 )
             if counts is None:
                 print("Timetables unchanged, nothing to load.")

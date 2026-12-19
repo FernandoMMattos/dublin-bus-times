@@ -18,7 +18,6 @@ from app.refresh import (
 
 PROFILE = Profile.model_validate(
     {
-        "name": "me",
         "shifts": {"morning": {"default": "07:00"}, "evening": {"default": "14:00"}},
         "journeys": [
             {

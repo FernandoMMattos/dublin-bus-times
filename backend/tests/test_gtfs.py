@@ -300,3 +300,10 @@ def test_feed_without_our_stops_keeps_old_timetable(loaded, feed):
 
     (count,) = loaded.execute("SELECT COUNT(*) FROM gtfs_stop_times").fetchone()
     assert count == 6
+
+
+def test_with_no_stops_yet_the_stop_search_is_still_loaded(conn, feed):
+    counts = load_feeds(conn, [feed], set())
+
+    assert counts == {feed.stem: 0}
+    assert [stop.id for stop in search_stops(conn, "home park")] == ["HOME"]

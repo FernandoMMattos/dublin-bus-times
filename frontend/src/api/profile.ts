@@ -29,7 +29,6 @@ export type Journey = {
 }
 
 export type Profile = {
-  name: string
   shifts: Record<Shift, ShiftTimes>
   journeys: Journey[]
   shortcuts: Partial<Record<Shift, string>>

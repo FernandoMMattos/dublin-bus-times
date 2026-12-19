@@ -5,7 +5,6 @@ import { allTimesSet, setOverride, tidyProfile } from "../shifts/shifts"
 const MORNING: ShiftTimes = { default: "07:00", overrides: { sunday: "08:00" } }
 
 const PROFILE: Profile = {
-  name: "Sam",
   shifts: {
     morning: MORNING,
     evening: { default: "14:00", overrides: {} },
@@ -76,7 +75,6 @@ describe("tidyProfile", () => {
 
   test("keeps the rest of the profile", () => {
     const tidy = tidyProfile(fromServer)
-    expect(tidy.name).toBe("Sam")
     expect(tidy.shortcuts).toEqual({ morning: "Bus alarm" })
   })
 })

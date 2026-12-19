@@ -27,6 +27,15 @@ const SHIFTS: { shift: Shift; label: string }[] = [
   { shift: "evening", label: "Evening shift" },
 ]
 
+const NEW_PROFILE: Profile = {
+  shifts: {
+    morning: { default: "07:00", overrides: {} },
+    evening: { default: "14:00", overrides: {} },
+  },
+  journeys: [],
+  shortcuts: {},
+}
+
 type Props = {
   onUnauthorized: () => void
   showToast: (message: string) => void
@@ -75,6 +84,11 @@ export default function TripsPage({ onUnauthorized, showToast }: Props) {
   function changeShift(shift: Shift, times: ShiftTimes) {
     if (!draft) return
     setDraft({ ...draft, shifts: { ...draft.shifts, [shift]: times } })
+  }
+
+  function setUp() {
+    setDraft(NEW_PROFILE)
+    setEditing("new")
   }
 
   function addStop(stop: Stop) {
@@ -130,6 +144,7 @@ export default function TripsPage({ onUnauthorized, showToast }: Props) {
     return (
       <div className={`card ${styles.message}`}>
         <p className="hint">You haven't set up your trips yet.</p>
+        <button onClick={setUp}>Set up my trips</button>
       </div>
     )
   }
@@ -181,6 +196,12 @@ export default function TripsPage({ onUnauthorized, showToast }: Props) {
             />
           )}
 
+          {editing === null && draft.journeys.length === 0 && (
+            <li className={`hint ${styles.empy}`}>
+              Add the bus or Luas you take to work, then save.
+            </li>
+          )}
+
           {editing === null && draft.journeys.length < MAX_JOURNEYS && (
             <li>
               <button
@@ -199,6 +220,7 @@ export default function TripsPage({ onUnauthorized, showToast }: Props) {
         disabled={
           !hasChanges ||
           !allTimesSet(draft) ||
+          draft.journeys.length === 0 ||
           editing !== null ||
           status !== "ready"
         }

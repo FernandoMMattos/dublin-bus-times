@@ -10,7 +10,6 @@ from app.profiles import DUBLIN, Journey, Profile, Shift, ShiftTimes, save_profi
 from app.watch import Watch, load_watches
 
 PROFILE = Profile(
-    name="me",
     shifts={
         Shift.MORNING: ShiftTimes(default=time(7)),
         Shift.EVENING: ShiftTimes(default=time(14)),

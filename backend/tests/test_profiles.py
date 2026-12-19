@@ -1,3 +1,4 @@
+import json
 from datetime import date, time, timedelta
 from pathlib import Path
 
@@ -31,7 +32,6 @@ JOURNEYS = [
 def profile() -> Profile:
     return Profile.model_validate(
         {
-            "name": "test",
             "shifts": {
                 "morning": {"default": "07:00", "overrides": {"sunday": "08:00"}},
                 "evening": {"default": "14:00"},
@@ -82,7 +82,6 @@ def test_misspelled_weekday_is_rejected():
     with pytest.raises(ValidationError):
         Profile.model_validate(
             {
-                "name": "test",
                 "shifts": {
                     "morning": {"default": "07:00", "overrides": {"sundy": "08:00"}},
                     "evening": {"default": "14:00"},
@@ -101,9 +100,9 @@ def test_example_profile_file_loads_with_correct_times():
     assert profile.shifts[Shift.EVENING].default == time(14, 0)
 
 
-def test_profile_needs_at_least_one_jopurney():
+def test_profile_needs_at_least_one_journey():
     with pytest.raises(ValidationError):
-        Profile.model_validate({"name": "test", "shifts": {}, "journeys": []})
+        Profile.model_validate({"shifts": {}, "journeys": []})
 
 
 def test_stop_ids_lists_each_stop_once(profile):
@@ -132,7 +131,6 @@ def test_profile_needs_times_for_every_shift():
     with pytest.raises(ValidationError, match="missing times for: evening"):
         Profile.model_validate(
             {
-                "name": "test",
                 "shifts": {"morning": {"default": "07:00"}},
                 "journeys": JOURNEYS,
             }
@@ -154,9 +152,20 @@ def test_saved_profile_comes_back_the_same(conn, profile):
     assert get_profile(conn, "me") == profile
 
 
+def test_a_profile_saved_with_a_name_still_loads(conn, profile):
+    """Profiles saved vefore the name was dropped still have one in their JSON."""
+    old = {**profile.model_dump(mode="json"), "name": "me"}
+    with conn:
+        conn.execute(
+            "INSERT INTO profiles (user_id, profile) VALUES (?, ?)",
+            ("me", json.dumps(old)),
+        )
+    assert get_profile(conn, "me") == profile
+
+
 def test_saving_again_replaces_the_profile(conn, profile):
     save_profile(conn, "me", profile)
-    changed = profile.model_copy(update={"name": "changed"})
+    changed = profile.model_copy(update={"shortcuts": {Shift.MORNING: "Bus alarm"}})
 
     save_profile(conn, "me", changed)
 

@@ -7,7 +7,7 @@ from app import cli
 from app.auth import create_user
 from app.db import init_db
 from app.gtfs import NoTripsError
-from app.profiles import get_profile, save_profile
+from app.profiles import get_profile, load_profile, save_profile
 
 EXAMPLE_PROFILE = Path(__file__).parent.parent / "profiles" / "example.yaml"
 
@@ -93,7 +93,7 @@ def admin(monkeypatch, tmp_path):
 def test_import_profile_saves_it_in_the_database(admin, capsys):
     conn = admin("import-profile", "me", str(EXAMPLE_PROFILE))
 
-    assert get_profile(conn, "me").name == "example"
+    assert get_profile(conn, "me") == load_profile(EXAMPLE_PROFILE)
     assert "Saved the profile for me" in capsys.readouterr().out
 
 

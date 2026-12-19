@@ -1,4 +1,3 @@
-name: example
 shifts:
   morning:
     default: "07:00"

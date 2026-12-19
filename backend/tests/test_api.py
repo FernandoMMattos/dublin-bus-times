@@ -97,7 +97,6 @@ def test_users_cannot_see_each_others_schedules(client, anon_client, conn):
 
 
 PROFILE = {
-    "name": "me",
     "shifts": {"morning": {"default": "07:00"}, "evening": {"default": "14:00"}},
     "journeys": [
         {

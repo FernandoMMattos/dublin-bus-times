@@ -52,12 +52,12 @@ The planner compares every journey in my profile, allows for the walk at both en
 
 ## Tech
 
-| Part | Built with |
-| --- | --- |
-| Backend | Python 3.14, FastAPI, Pydantic, SQLite, uv, pytest, Ruff |
+| Part     | Built with                                                        |
+| -------- | ----------------------------------------------------------------- |
+| Backend  | Python 3.14, FastAPI, Pydantic, SQLite, uv, pytest, Ruff          |
 | Frontend | React 19, TypeScript, Vite, CSS Modules, Vitest, oxlint, Prettier |
-| Hosting | Multi-stage Docker build on Fly.io |
-| Phone | iOS Shortcuts automations |
+| Hosting  | Multi-stage Docker build on Fly.io                                |
+| Phone    | iOS Shortcuts automations                                         |
 
 ```
 backend/
@@ -76,31 +76,29 @@ You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/).
 
 **1. Get the timetables.** Download [Dublin Bus](https://www.transportforireland.ie/transitData/Data/GTFS_Dublin_Bus.zip) and [Luas](https://www.transportforireland.ie/transitData/Data/GTFS_LUAS.zip) into `backend/data/`, without unzipping them.
 
-**2. Set up your journey.** In `backend/`:
+**2. Create your user and load the stops.** In `backend/`:
 
 ```sh
 uv sync
-cp profiles/example.yaml profiles/me.yaml
-uv run python -m app.cli find-stop data/GTFS_Dublin_Bus.zip "o'connell"
-```
-
-Put the stop IDs you find into `profiles/me.yaml`. Then create your user, save your profile and load the trips that use your stops:
-
-```sh
 uv run python -m app.cli create-user me
-uv run python -m app.cli import-profile me profiles/me.yaml
 uv run python -m app.cli load-gtfs data/GTFS_Dublin_Bus.zip data/GTFS_LUAS.zip
 ```
 
 `create-user` prints your access token once, so save it.
 
-**3. Start the API.** Still in `backend/`:
+**3. Start the API.** Still in `backend/`, create a `.env` file with this line:
 
 ```sh
-uv run fastapi dev app/main.py
+GTFS_DIR=data
 ```
 
-For live delays, get a free API key from the [NTA developer portal](https://developer.nationaltransport.ie/), put `NTA_API_KEY=your-key` in `backend/.env`, and start it with `uv run --env-file .env fastapi dev app/main.py`.
+Then start it:
+
+```sh
+uv run --env-file .env fastapi dev app/main.py
+```
+
+`GTFS_DIR` tells the server where the timetables are, so it can load the trips for the stops you pick. For live delays, get a free API key from the [NTA developer portal](https://developer.nationaltransport.ie/) and add `NTA_API_KEY=your-key` to the same file.
 
 **4. Start the web app.** In `frontend/`:
 
@@ -109,7 +107,9 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173> and sign in with your token. The API docs are at <http://127.0.0.1:8000/docs>.
+Open <http://localhost:5173>, sign in with your token, and set up your shifts and journeys on the Trips tab. The API docs are at <http://127.0.0.1:8000/docs>.
+
+You can also write your profile as a file: copy `profiles/example.yaml`, look up stop IDs with `uv run python -m app.cli find-stop data/GTFS_Dublin_Bus.zip "o'connell"`, and save it with `uv run python -m app.cli import-profile me profiles/me.yaml`.
 
 ### Tests
 

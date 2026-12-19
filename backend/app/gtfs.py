@@ -126,7 +126,7 @@ def load_feeds(
     # database free for alarms and schedule changes in the meantime.
     feed_rows = {feed.stem: _read_feed(feed, stop_ids) for feed in feeds}
     counts = {name: len(rows.trips) for name, rows in feed_rows.items()}
-    if not any(counts.values()):
+    if stop_ids and not any(counts.values()):
         raise NoTripsError("no trips serve these stops")
 
     with conn:
