@@ -197,7 +197,7 @@ export default function TripsPage({ onUnauthorized, showToast }: Props) {
           )}
 
           {editing === null && draft.journeys.length === 0 && (
-            <li className={`hint ${styles.empy}`}>
+            <li className={`hint ${styles.empty}`}>
               Add the bus or Luas you take to work, then save.
             </li>
           )}

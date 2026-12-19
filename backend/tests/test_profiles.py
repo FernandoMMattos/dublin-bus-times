@@ -153,13 +153,14 @@ def test_saved_profile_comes_back_the_same(conn, profile):
 
 
 def test_a_profile_saved_with_a_name_still_loads(conn, profile):
-    """Profiles saved vefore the name was dropped still have one in their JSON."""
+    """Profiles saved before the name was dropped still have one in their JSON."""
     old = {**profile.model_dump(mode="json"), "name": "me"}
     with conn:
         conn.execute(
             "INSERT INTO profiles (user_id, profile) VALUES (?, ?)",
             ("me", json.dumps(old)),
         )
+    
     assert get_profile(conn, "me") == profile
 
 
