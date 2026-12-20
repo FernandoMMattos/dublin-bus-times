@@ -63,8 +63,7 @@ def start_session(response: Response, db: Db, user_id: str) -> Me:
     return Me(user=user_id)
 
 
-def forget_serssion_cookie(response: Response) -> None:
-    """Delete my account and everything saved for it, then sign out."""
+def forget_session_cookie(response: Response) -> None:
     response.delete_cookie(
         SESSION_COOKIE, secure=True, httponly=True, samesite="strict"
     )
@@ -87,7 +86,7 @@ def delete_me(db: Db, user: User, response: Response) -> None:
     """Delete my account and everything saved for it, then sign out."""
     delete_user(db, user)
     logger.info("deleted the account %s", user)
-    forget_serssion_cookie(response)
+    forget_session_cookie(response)
 
 
 @router.post("/shortcut-key")
@@ -150,4 +149,4 @@ def sign_out(
 ) -> None:
     if session:
         end_session(db, session)
-    forget_serssion_cookie(response)
+    forget_session_cookie(response)

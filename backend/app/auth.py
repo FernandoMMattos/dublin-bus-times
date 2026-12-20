@@ -53,6 +53,7 @@ def user_exists(conn: sqlite3.Connection, user_id: str) -> bool:
     return row is not None
 
 
+# Every table that keeps something for a user, in its user_id column.
 USER_TABLES = ("sessions", "passkeys", "invites", "profiles", "schedule", "watches")
 
 
