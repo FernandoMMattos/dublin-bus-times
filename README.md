@@ -47,7 +47,7 @@ The planner compares every journey in my profile, allows for the walk at both en
 - **It keeps working without live data.** If the live feed is down, the plan uses the timetable and says so in the message. If a nightly timetable update fails, the old timetable stays in place.
 - **GTFS times aren't clock times.** A trip at `25:10` belongs to the day before, and times are counted from noon minus 12 hours, so they stay correct when the clocks change.
 - **One small server.** FastAPI serves both the API and the built React app, so there's no CORS and only one thing to deploy. Only trips that use my stops are stored, which keeps the database small.
-- **Private by default.** Only hashes of access tokens are stored, a Content Security Policy limits the page to its own scripts, and my real stops never enter the repo.
+- **Private by default.** The web app signs in with passkeys, so there's no password to steal, and the session cookie can't be read by scripts. Only hashes of tokens are stored, a Content Security Policy limits the page to its own scripts, and my real stops never enter the repo
 - **It keeps watching after the alarm is set.** Every minute the server checks the plan again. If the bus is cancelled or I need to leave earlier, it sends a push notification through ntfy, and tapping it re-runs the Shortcut to move the alarm.
 
 ## Tech
@@ -84,7 +84,7 @@ uv run python -m app.cli create-user me
 uv run python -m app.cli load-gtfs data/GTFS_Dublin_Bus.zip data/GTFS_LUAS.zip
 ```
 
-`create-user` prints your access token once, so save it.
+`create-user` prints the access token for your Shortcuts once, so save it.
 
 **3. Start the API.** Still in `backend/`, create a `.env` file with this line:
 
@@ -107,7 +107,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>, sign in with your token, and set up your shifts and journeys on the Trips tab. The API docs are at <http://127.0.0.1:8000/docs>.
+Then, in `backend/`, run `uv run python -m app.cli invite me` and open the link it prints. Create a passkey with Windows Hello, Touch ID or your phone, and set up your shifts and journeys on the Trips tab.
 
 You can also write your profile as a file: copy `profiles/example.yaml`, look up stop IDs with `uv run python -m app.cli find-stop data/GTFS_Dublin_Bus.zip "o'connell"`, and save it with `uv run python -m app.cli import-profile me profiles/me.yaml`.
 

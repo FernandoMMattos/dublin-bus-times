@@ -24,7 +24,7 @@ export function passkeysSupported(): boolean {
   )
 }
 
-// Make a passkey from a invite link, then the server sign us in.
+// Make a passkey from an invite link, then the server signs us in.
 export async function acceptInvite(invite: string): Promise<Me> {
   const { challenge_id, options } = await request<
     Challenge<PublicKeyCredentialCreationOptionsJSON>
@@ -32,7 +32,7 @@ export async function acceptInvite(invite: string): Promise<Me> {
     method: "POST",
     body: JSON.stringify({ invite }),
   })
-  //Phone asks for Face ID and make new key pair
+  // The phone asks for Face ID and makes the new key pair.
   const credential = await navigator.credentials.create({
     publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options),
   })

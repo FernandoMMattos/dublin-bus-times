@@ -70,7 +70,7 @@ export default function App() {
             />
           </div>
           <button className="link" onClick={handleSignOut}>
-            Sign <output></output>
+            Sign out
           </button>
         </>
       ) : session.status === "signedOut" ? (
