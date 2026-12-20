@@ -47,7 +47,7 @@ The planner compares every journey in my profile, allows for the walk at both en
 - **It keeps working without live data.** If the live feed is down, the plan uses the timetable and says so in the message. If a nightly timetable update fails, the old timetable stays in place.
 - **GTFS times aren't clock times.** A trip at `25:10` belongs to the day before, and times are counted from noon minus 12 hours, so they stay correct when the clocks change.
 - **One small server.** FastAPI serves both the API and the built React app, so there's no CORS and only one thing to deploy. Only trips that use my stops are stored, which keeps the database small.
-- **Private by default.** The web app signs in with passkeys, so there's no password to steal, and the session cookie can't be read by scripts. Only hashes of tokens are stored, a Content Security Policy limits the page to its own scripts, and my real stops never enter the repo
+- **Private by default.** The web app signs in with passkeys, so there's no password to steal, and the session cookie can't be read by scripts. The Shortcut's key can only ask when to leave, not read or change anything. Only hashes of tokens are stored, a Content Security Policy limits the page to its own scripts, and my real stops never enter the repo.
 - **It keeps watching after the alarm is set.** Every minute the server checks the plan again. If the bus is cancelled or I need to leave earlier, it sends a push notification through ntfy, and tapping it re-runs the Shortcut to move the alarm.
 
 ## Tech

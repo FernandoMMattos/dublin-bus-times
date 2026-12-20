@@ -3,43 +3,23 @@ from datetime import UTC, datetime
 import pytest
 from fastapi.testclient import TestClient
 
-from app.auth import create_user
+from app.auth import create_user, user_exists, user_for_token
 from app.auth_routes import BAD_INVITE, BAD_PASSKEY, COOKIE_MAX_AGE
 from app.deps import SESSION_COOKIE
 from app.invites import create_invite
 from app.main import app
-from app.sessions import create_session
 from tests.fake_phone import FakePhone
 
-WEEK = {"start": "2026-12-14", "end": "2026-12-20"}
 
-
-@pytest.fixture
-def signed_in(test_db, conn):
-    """A browser signed in as "me": it has a session cookie, no key."""
-    create_user(conn, "me")
-    client = TestClient(app)
-    client.cookies.set(SESSION_COOKIE, create_session(conn, "me", datetime.now(UTC)))
-    return client
-
-
-def test_me_with_a_session(signed_in):
-    response = signed_in.get("/auth/me")
+def test_me_with_a_session(client):
+    response = client.get("/auth/me")
 
     assert response.status_code == 200
     assert response.json() == {"user": "me"}
 
 
-def test_me_with_a_key(client):
-    assert client.get("/auth/me").json() == {"user": "me"}
-
-
 def test_me_needs_signing_in(anon_client):
     assert anon_client.get("/auth/me").status_code == 401
-
-
-def test_a_session_works_for_the_other_routes(signed_in):
-    assert signed_in.get("/schedule", params=WEEK).status_code == 200
 
 
 def test_unknown_session_is_rejected(anon_client):
@@ -48,16 +28,10 @@ def test_unknown_session_is_rejected(anon_client):
     assert anon_client.get("/auth/me").status_code == 401
 
 
-def test_a_key_still_works_next_to_an_old_session(client):
-    client.cookies.set(SESSION_COOKIE, "not-a-real-session")
+def test_sign_out_ends_the_session(client):
+    token = client.cookies[SESSION_COOKIE]
 
-    assert client.get("/auth/me").status_code == 200
-
-
-def test_sign_out_ends_the_session(signed_in):
-    token = signed_in.cookies[SESSION_COOKIE]
-
-    response = signed_in.post("/auth/sign-out")
+    response = client.post("/auth/sign-out")
 
     assert response.status_code == 204
     # The browser is told to forget the cookie...
@@ -70,6 +44,39 @@ def test_sign_out_ends_the_session(signed_in):
 
 def test_sign_out_without_a_session(anon_client):
     assert anon_client.post("/auth/sign-out").status_code == 204
+
+
+def test_a_new_shortcut_key(client, conn, key):
+    response = client.post("/auth/shortcut-key")
+
+    assert response.status_code == 200
+    assert user_for_token(conn, response.json()["key"]) == "me"
+    # The old key stops working, so a key on a lost phone can be turned off.
+    assert user_for_token(conn, key) is None
+
+
+def test_a_new_key_needs_signing_in(anon_client):
+    assert anon_client.post("/auth/shortcut-key").status_code == 401
+
+
+def test_delete_my_account(client, shortcut, conn):
+    client.put("/schedule", json={"days": {"2026-12-14": "morning"}})
+    session = client.cookies[SESSION_COOKIE]
+
+    response = client.delete("/auth/me")
+
+    assert response.status_code == 204
+    assert "Max-Age=0" in response.headers["set-cookie"]
+    assert not user_exists(conn, "me")
+    assert conn.execute("SELECT COUNT(*) FROM schedule").fetchone() == (0,)
+    # Copies of the session and the Shortcut key stop working too.
+    copy = TestClient(app, cookies={SESSION_COOKIE: session})
+    assert copy.get("/auth/me").status_code == 401
+    assert shortcut.get("/plan", params={"slot": "morning"}).status_code == 401
+
+
+def test_deleting_an_account_needs_signing_in(anon_client):
+    assert anon_client.delete("/auth/me").status_code == 401
 
 
 @pytest.fixture

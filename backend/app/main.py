@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 from app.auth_routes import router as auth_router
 from app.db import DB_PATH, init_db
-from app.deps import Db, User, current_user
+from app.deps import Db, ShortcutUser, User, current_user
 from app.frontend import frontend_router
 from app.gtfs import Stop, get_stop, search_stops, unknown_stops, unloaded_stops
 from app.live import LiveFeed, fetch_trip_updates
@@ -141,14 +141,11 @@ def get_live() -> LiveFeed | None:
 Live = Annotated[LiveFeed | None, Depends(get_live)]
 
 
-def current_profile(db: Db, user: User) -> Profile:
+def profile_or_404(db: sqlite3.Connection, user: str) -> Profile:
     profile = get_profile(db, user)
     if profile is None:
         raise HTTPException(status_code=404, detail=f"no profile for {user}")
     return profile
-
-
-CurrentProfile = Annotated[Profile, Depends(current_profile)]
 
 
 class Schedule(BaseModel):
@@ -195,8 +192,8 @@ def read_schedule(start: date, end: date, db: Db, user: User) -> Schedule:
 
 
 @app.get("/profile")
-def read_profile(profile: CurrentProfile) -> Profile:
-    return profile
+def read_profile(db: Db, user: User) -> Profile:
+    return profile_or_404(db, user)
 
 
 @app.put("/profile")
@@ -234,12 +231,12 @@ def read_stop(stop_id: str, db: Db) -> Stop:
 def get_plan(
     slot: Shift,
     db: Db,
-    user: User,
-    profile: CurrentProfile,
+    user: ShortcutUser,
     live: Live,
     day: date | None = None,
     watch: bool = False,
 ) -> PlanResponse:
+    profile = profile_or_404(db, user)
     day = day or datetime.now(DUBLIN).date()
     if get_days(db, user, day, day).get(day) != DayPlan(slot):
         return PlanResponse(

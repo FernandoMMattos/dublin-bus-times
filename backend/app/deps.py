@@ -20,20 +20,29 @@ bearer = HTTPBearer(auto_error=False)
 def current_user(
     db: Db,
     session: Annotated[str | None, Depends(session_cookie)],
+) -> str:
+    """Who is using the web app, from the session cookie their passkey got."""
+    user_id = user_for_session(db, session, datetime.now(UTC)) if session else None
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="not signed in")
+    return user_id
+
+
+def shortcut_user(
+    db: Db,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> str:
-    user_id = None
-    if session:
-        user_id = user_for_session(db, session, datetime.now(UTC))
-    if user_id is None and credentials:
-        user_id = user_for_token(db, credentials.credentials)
+    """Whose alarm Shortcut is asking, from its key. Only /plan takes the key,
+    so a key copied off a phone can't read or change anyone's trips."""
+    user_id = user_for_token(db, credentials.credentials) if credentials else None
     if user_id is None:
         raise HTTPException(
             status_code=401,
-            detail="invalid or missing token",
+            detail="invalid or missing key",
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user_id
 
 
 User = Annotated[str, Depends(current_user)]
+ShortcutUser = Annotated[str, Depends(shortcut_user)]

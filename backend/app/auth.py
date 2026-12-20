@@ -51,3 +51,16 @@ def reset_token(conn: sqlite3.Connection, user_id: str) -> str | None:
 def user_exists(conn: sqlite3.Connection, user_id: str) -> bool:
     row = conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone()
     return row is not None
+
+
+USER_TABLES = ("sessions", "passkeys", "invites", "profiles", "schedule", "watches")
+
+
+def delete_user(conn: sqlite3.Connection, user_id: str) -> None:
+    """Delete a user and everything saved for them: all of it, or, if something fails, none of it"""
+    with conn:
+        for table in USER_TABLES:
+            # A ? can only stand for a value, not a table name. The names
+            # come from the list above, never from a request, so this is safe.
+            conn.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))

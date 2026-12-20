@@ -1,13 +1,16 @@
 import sqlite3
 import zipfile
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.auth import create_user
 from app.db import get_db, init_db
+from app.deps import SESSION_COOKIE
 from app.gtfs import load_feeds
 from app.main import app
+from app.sessions import create_session
 
 
 @pytest.fixture
@@ -32,9 +35,35 @@ def anon_client(test_db):
 
 
 @pytest.fixture
-def client(test_db, conn):
-    token = create_user(conn, "me")
-    return TestClient(app, headers={"Authorization": f"Bearer {token}"})
+def sign_in(test_db, conn):
+    """Makes browsers that are signed in to the web app, with a session cookie."""
+
+    def sign_in(user_id: str) -> TestClient:
+        browser = TestClient(app)
+        browser.cookies.set(
+            SESSION_COOKIE, create_session(conn, user_id, datetime.now(UTC))
+        )
+        return browser
+
+    return sign_in
+
+
+@pytest.fixture
+def key(conn):
+    """Makes the user "me" and returns their Shortcut key."""
+    return create_user(conn, "me")
+
+
+@pytest.fixture
+def client(sign_in, key):
+    """The web app, signed in as "me"."""
+    return sign_in("me")
+
+
+@pytest.fixture
+def shortcut(test_db, key):
+    """The alarm Shortcut on "me"'s phone: it has the key and no session."""
+    return TestClient(app, headers={"Authorization": f"Bearer {key}"})
 
 
 STOPS = (

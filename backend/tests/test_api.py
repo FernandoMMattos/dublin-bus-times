@@ -67,7 +67,6 @@ def test_reading_needs_a_token(anon_client):
     response = anon_client.get("/schedule", params=WEEK)
 
     assert response.status_code == 401
-    assert response.headers["www-authenticate"] == "Bearer"
 
 
 def test_writing_needs_a_token(anon_client, conn):
@@ -77,21 +76,29 @@ def test_writing_needs_a_token(anon_client, conn):
     assert conn.execute("SELECT COUNT(*) FROM schedule").fetchone() == (0,)
 
 
-def test_wrong_token_is_rejected(anon_client):
-    response = anon_client.get(
-        "/schedule", params=WEEK, headers={"Authorization": "Bearer not-a-real-token"}
-    )
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/schedule?start=2026-12-14&end=2026-12-20"),
+        ("PUT", "/schedule"),
+        ("GET", "/profile"),
+        ("PUT", "/profile"),
+        ("GET", "/stops?q=home"),
+        ("GET", "/stops/HOME"),
+        ("GET", "/auth/me"),
+        ("POST", "/auth/shortcut-key"),
+        ("DELETE", "/auth/me"),
+    ],
+)
+def test_the_shortcut_key_only_works_for_plans(shortcut, method, path):
+    assert shortcut.request(method, path).status_code == 401
 
-    assert response.status_code == 401
 
-
-def test_users_cannot_see_each_others_schedules(client, anon_client, conn):
+def test_users_cannot_see_each_others_schedules(client, sign_in, conn):
     client.put("/schedule", json={"days": {"2026-12-14": "morning"}})
-    friend_token = create_user(conn, "friend")
+    create_user(conn, "friend")
 
-    response = anon_client.get(
-        "/schedule", params=WEEK, headers={"Authorization": f"Bearer {friend_token}"}
-    )
+    response = sign_in("friend").get("/schedule", params=WEEK)
 
     assert response.json() == {"days": {}}
 
@@ -135,13 +142,11 @@ def test_profile_needs_a_token(anon_client):
     assert anon_client.put("/profile", json=PROFILE).status_code == 401
 
 
-def test_users_cannot_see_each_others_profiles(client, loaded, anon_client, conn):
+def test_users_cannot_see_each_others_profiles(client, loaded, sign_in, conn):
     client.put("/profile", json=PROFILE)
-    friend_token = create_user(conn, "friend")
+    create_user(conn, "friend")
 
-    response = anon_client.get(
-        "/profile", headers={"Authorization": f"Bearer {friend_token}"}
-    )
+    response = sign_in("friend").get("/profile")
 
     assert response.status_code == 404
 

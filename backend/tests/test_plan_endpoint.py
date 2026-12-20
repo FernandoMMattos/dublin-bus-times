@@ -28,9 +28,11 @@ MONDAY = "2026-12-14"
 
 
 @pytest.fixture
-def planner(client, loaded):
+def planner(client, key, loaded):
+    """Saves the week like the web app and asks for plans like the Shortcut."""
     save_profile(loaded, "me", PROFILE)
     app.dependency_overrides[get_live] = lambda: LiveFeed(FeedMessage)
+    client.headers["Authorization"] = f"Bearer {key}"
     return client
 
 
@@ -81,8 +83,24 @@ def test_plan_needs_a_token(anon_client):
     assert get_plan(anon_client, "morning").status_code == 401
 
 
-def test_missing_profile_is_a_404(client):
+def test_the_key_alone_gets_a_plan(planner, shortcut):
+    planner.put("/schedule", json={"days": {MONDAY: "morning"}})
+
+    response = get_plan(shortcut, "morning")
+
+    assert response.status_code == 200
+    assert response.json()["leave_at"] == "06:25:00"
+
+
+def test_plan_needs_the_key_not_a_session(client):
     response = get_plan(client, "morning")
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_missing_profile_is_a_404(shortcut):
+    response = get_plan(shortcut, "morning")
 
     assert response.status_code == 404
     assert response.json() == {"detail": "no profile for me"}

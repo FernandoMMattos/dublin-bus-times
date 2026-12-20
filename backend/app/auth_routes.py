@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
 from app import passkeys
+from app.auth import delete_user, reset_token
 from app.deps import SESSION_COOKIE, Db, User, session_cookie
 from app.invites import invited_user, use_invite
 from app.passkeys import PasskeyError
@@ -45,6 +46,10 @@ class SignInBody(BaseModel):
     credential: dict[str, Any]
 
 
+class ShortcutKey(BaseModel):
+    key: str
+
+
 def start_session(response: Response, db: Db, user_id: str) -> Me:
     token = create_session(db, user_id, datetime.now(UTC))
     response.set_cookie(
@@ -58,6 +63,13 @@ def start_session(response: Response, db: Db, user_id: str) -> Me:
     return Me(user=user_id)
 
 
+def forget_serssion_cookie(response: Response) -> None:
+    """Delete my account and everything saved for it, then sign out."""
+    response.delete_cookie(
+        SESSION_COOKIE, secure=True, httponly=True, samesite="strict"
+    )
+
+
 def invited(db: Db, invite: str) -> str:
     user_id = invited_user(db, invite, datetime.now(UTC))
     if user_id is None:
@@ -68,6 +80,22 @@ def invited(db: Db, invite: str) -> str:
 @router.get("/me")
 def read_me(user: User) -> Me:
     return Me(user=user)
+
+
+@router.delete("/me", status_code=204)
+def delete_me(db: Db, user: User, response: Response) -> None:
+    """Delete my account and everything saved for it, then sign out."""
+    delete_user(db, user)
+    logger.info("deleted the account %s", user)
+    forget_serssion_cookie(response)
+
+
+@router.post("/shortcut-key")
+def new_shortcut_key(db: Db, user: User) -> ShortcutKey:
+    """A new key for my alarm Shortcut. The old key stops working."""
+    key = reset_token(db, user)
+    logger.info("%s made a new Shortcut key", user)
+    return ShortcutKey(key=key)
 
 
 @router.post("/register/options")
@@ -122,6 +150,4 @@ def sign_out(
 ) -> None:
     if session:
         end_session(db, session)
-    response.delete_cookie(
-        SESSION_COOKIE, secure=True, httponly=True, samesite="strict"
-    )
+    forget_serssion_cookie(response)
