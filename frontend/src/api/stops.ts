@@ -1,4 +1,4 @@
-import { nullIfNotFound, request } from "./client"
+import { nullIfNotFound, request } from "./client/client"
 
 export type Service = { route: string; towards: string }
 

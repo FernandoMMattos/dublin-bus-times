@@ -1,0 +1,13 @@
+.card {
+  padding: 20px;
+}
+
+.button {
+  margin-top: 16px;
+}
+
+.error {
+  margin: 12px 0 0;
+  color: var(--red);
+  font-size: 15px;
+}

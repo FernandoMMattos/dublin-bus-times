@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 import {
   NotFoundError,
   UnauthorizedError,
@@ -6,33 +6,23 @@ import {
   request,
 } from "./client"
 
-function serverReplies(status: number, body: string) {
+function serverReplies(status: number, body: string | null) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => new Response(body, { status })),
   )
 }
 
-beforeEach(() => {
-  vi.stubGlobal("localStorage", { getItem: () => "test-token" })
-})
-
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
 describe("request", () => {
-  test("sends the token", async () => {
+  test("leaves signing in to the session cookie", async () => {
     serverReplies(200, "{}")
     await request("/profile")
-    expect(fetch).toHaveBeenCalledWith(
-      "/profile",
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: "Bearer test-token",
-        }),
-      }),
-    )
+    const [, options] = vi.mocked(fetch).mock.calls[0]
+    expect(options?.headers).not.toHaveProperty("Authorization")
   })
 
   test("returns the reply as JSON", async () => {
@@ -40,7 +30,12 @@ describe("request", () => {
     expect(await request("/profile")).toEqual({ name: "Sam" })
   })
 
-  test("a 401 means the token didn't work", async () => {
+  test("a 204 has no reply to read", async () => {
+    serverReplies(204, null)
+    expect(await request("/auth/sign-out")).toBeUndefined()
+  })
+
+  test("a 401 means we're not signed in", async () => {
     serverReplies(401, "{}")
     await expect(request("/profile")).rejects.toBeInstanceOf(UnauthorizedError)
   })

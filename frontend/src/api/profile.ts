@@ -1,4 +1,4 @@
-import { nullIfNotFound, request } from "./client"
+import { nullIfNotFound, request } from "./client/client"
 
 export const WEEKDAYS = [
   "monday",

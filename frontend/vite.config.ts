@@ -13,6 +13,7 @@ export default defineConfig({
       "/profile": backend,
       "/stops": backend,
       "/health": backend,
+      "/auth": backend,
     },
   },
   test: {

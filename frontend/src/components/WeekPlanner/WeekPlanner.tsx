@@ -8,7 +8,7 @@ import {
   weekLabel,
 } from "../../lib/dates/dates"
 import { getDays, saveDays, type DayPlan, type Days } from "../../api/schedule"
-import { UnauthorizedError } from "../../api/client"
+import { UnauthorizedError } from "../../api/client/client"
 import DayRow from "../DayRow/DayRow"
 import { useToday } from "../../hooks/useToday"
 

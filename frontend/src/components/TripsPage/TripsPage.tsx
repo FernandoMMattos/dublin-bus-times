@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { UnauthorizedError } from "../../api/client"
+import { UnauthorizedError } from "../../api/client/client"
 import {
   getProfile,
   saveProfile,

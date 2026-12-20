@@ -1,4 +1,4 @@
-import type { Page } from "../../hooks/usePage"
+import type { Page } from "../../hooks/usePage/usePage"
 import styles from "./PageTabs.module.css"
 
 const TABS: { page: Page; label: string }[] = [

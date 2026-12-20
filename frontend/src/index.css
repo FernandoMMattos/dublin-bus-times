@@ -114,8 +114,11 @@ button {
 
 .link {
   display: block;
+  width: fit-content;
   margin: 20px auto 0;
+  color: var(--blue);
   font-size: 15px;
+  text-decoration: none;
 }
 
 /* ---------- Respect "Reduce Motion" ---------- */

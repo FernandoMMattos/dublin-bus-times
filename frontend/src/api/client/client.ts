@@ -1,5 +1,3 @@
-import { loadToken } from "../lib/token"
-
 export class UnauthorizedError extends Error {}
 export class NotFoundError extends Error {}
 
@@ -10,13 +8,13 @@ export async function request<T>(
   const response = await fetch(path, {
     ...options,
     headers: {
-      Authorization: `Bearer ${loadToken()}`,
       "Content-Type": "application/json",
     },
   })
   if (response.status === 401) throw new UnauthorizedError()
   if (response.status === 404) throw new NotFoundError()
   if (!response.ok) throw new Error(await errorMessage(response))
+  if (response.status === 204) return undefined as T
   return response.json()
 }
 

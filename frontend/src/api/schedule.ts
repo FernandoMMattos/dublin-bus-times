@@ -1,5 +1,5 @@
 import { isoDate } from "../lib/dates/dates"
-import { request } from "./client"
+import { request } from "./client/client"
 
 export type DayPlan = "morning" | "evening" | "off"
 export type Days = Record<string, DayPlan>
