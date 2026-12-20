@@ -4,7 +4,7 @@ import styles from "./PageTabs.module.css"
 const TABS: { page: Page; label: string }[] = [
   { page: "week", label: "Week" },
   { page: "trips", label: "Trips" },
-  { page: "account", label: "Account"}
+  { page: "account", label: "Account" },
 ]
 
 type Props = {
