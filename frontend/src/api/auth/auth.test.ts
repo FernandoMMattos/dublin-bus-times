@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test, vi } from "vitest"
 import {
   acceptInvite,
+  deleteAccount,
   getMe,
+  makeShortcutKey,
   passkeyErrorMessage,
   passkeysSupported,
   signInWithPasskey,
@@ -167,5 +169,30 @@ describe("passkeyErrorMessage", () => {
     expect(passkeyErrorMessage(error)).toBe(
       "That passkey didn't work. Try again.",
     )
+  })
+})
+
+describe("makeShortcutKey", () => {
+  test("asks the server for a new key", async () => {
+    serverRepliesInTurn([200, { key: "new-key" }])
+
+    expect(await makeShortcutKey()).toBe("new-key")
+    const [path, options] = vi.mocked(fetch).mock.calls[0]
+    expect(path).toBe("/auth/shortcut-key")
+    expect(options?.method).toBe("POST")
+  })
+})
+
+describe("deleteAccount", () => {
+  test("deletes the signed-in account", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 204 })),
+    )
+
+    await deleteAccount()
+    const [path, options] = vi.mocked(fetch).mock.calls[0]
+    expect(path).toBe("/auth/me")
+    expect(options?.method).toBe("DELETE")
   })
 })

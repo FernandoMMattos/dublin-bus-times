@@ -154,7 +154,7 @@ export default function TripsPage({ onUnauthorized, showToast }: Props) {
       <div inert={status === "saving"}>
         {SHIFTS.map(({ shift, label }) => (
           <div key={shift}>
-            <h2 className={styles.heading}>{label}</h2>
+            <h2 className="section-title">{label}</h2>
             <ShiftEditor
               label={label}
               times={draft.shifts[shift]}
@@ -163,7 +163,7 @@ export default function TripsPage({ onUnauthorized, showToast }: Props) {
           </div>
         ))}
 
-        <h2 className={styles.heading}>Journeys</h2>
+        <h2 className="section-title">Journeys</h2>
         <ul className={styles.journeys}>
           {draft.journeys.map((journey, index) =>
             editing === index ? (

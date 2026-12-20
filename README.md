@@ -76,15 +76,12 @@ You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/).
 
 **1. Get the timetables.** Download [Dublin Bus](https://www.transportforireland.ie/transitData/Data/GTFS_Dublin_Bus.zip) and [Luas](https://www.transportforireland.ie/transitData/Data/GTFS_LUAS.zip) into `backend/data/`, without unzipping them.
 
-**2. Create your user and load the stops.** In `backend/`:
+**2. Load the stops.** In `backend/`:
 
 ```sh
 uv sync
-uv run python -m app.cli create-user me
 uv run python -m app.cli load-gtfs data/GTFS_Dublin_Bus.zip data/GTFS_LUAS.zip
 ```
-
-`create-user` prints the access token for your Shortcuts once, so save it.
 
 **3. Start the API.** Still in `backend/`, create a `.env` file with this line:
 
@@ -109,7 +106,7 @@ npm run dev
 
 Then, in `backend/`, run `uv run python -m app.cli invite me` and open the link it prints. Create a passkey with Windows Hello, Touch ID or your phone, and set up your shifts and journeys on the Trips tab.
 
-You can also write your profile as a file: copy `profiles/example.yaml`, look up stop IDs with `uv run python -m app.cli find-stop data/GTFS_Dublin_Bus.zip "o'connell"`, and save it with `uv run python -m app.cli import-profile me profiles/me.yaml`.
+You can also write your profile as a file: copy `profiles/example.yaml`, look up stop IDs with `uv run python -m app.cli find-stop data/GTFS_Dublin_Bus.zip "o'connell"`, and save it with `uv run python -m app.cli import-profile me profiles/me.yaml` and set up your shifts and journeys on the Trips tab. The Account tab makes the key your Shortcut uses.
 
 ### Tests
 

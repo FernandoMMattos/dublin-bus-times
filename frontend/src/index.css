@@ -79,6 +79,22 @@ h2 {
   font-size: 15px;
 }
 
+.section-title {
+  margin: 0 16px 6px;
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.footnote {
+  margin: 16px 16px 0;
+  color: var(--secondary);
+  font-size: 13px;
+  text-align: center;
+}
+
 /* ---------- Buttons ---------- */
 button {
   border: 0;

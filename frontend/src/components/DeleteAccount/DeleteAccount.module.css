@@ -1,0 +1,26 @@
+.open {
+  display: block;
+  width: 100%;
+  padding: 12px 16px;
+  color: var(--red);
+  text-align: left;
+}
+
+.card {
+  padding: 16px;
+}
+
+.passkey {
+  margin-top: 8px;
+}
+
+.delete {
+  margin-top: 16px;
+  background: var(--red);
+}
+
+.cancel {
+  display: block;
+  margin: 12px auto 0;
+  font-size: 15px;
+}

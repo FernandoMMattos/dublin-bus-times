@@ -5,6 +5,7 @@ describe("pageFromHash", () => {
   test("picks the page from the address", () => {
     expect(pageFromHash("#trips")).toBe("trips")
     expect(pageFromHash("#week")).toBe("week")
+    expect(pageFromHash("#account")).toBe("account")
     expect(pageFromHash("")).toBe("week")
   })
 

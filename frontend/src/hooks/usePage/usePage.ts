@@ -1,12 +1,14 @@
 import { useSyncExternalStore } from "react"
 
-export type Page = "week" | "trips" | "invite"
+export type Page = "week" | "trips" | "account" | "invite"
 
 const INVITE = "#invite="
 
 export function pageFromHash(hash: string): Page {
   if (hash.startsWith(INVITE)) return "invite"
-  return hash === "#trips" ? "trips" : "week"
+  if (hash === "#trips") return "trips"
+  if (hash === "#account") return "account"
+  return "week"
 }
 
 export function inviteFromHash(hash: string): string {

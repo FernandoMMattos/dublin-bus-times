@@ -8,10 +8,12 @@ import PageTabs from "./components/PageTabs/PageTabs"
 import Toast from "./components/Toast/Toast"
 import { acceptInvite, signInWithPasskey, type Me } from "./api/auth/auth"
 import PasskeyCard from "./components/PasskeyCard/PasskeyCard"
+import AccountPage from "./components/AccountPage/AccountPage"
 
 const TITLES: Record<Page, string> = {
   week: "My week",
   trips: "My trips",
+  account: "Account",
   invite: "Welcome",
 }
 
@@ -28,9 +30,17 @@ export default function App() {
   async function handleSignOut() {
     try {
       await signOut()
+      //Whoever sign in next start on their week, not on this tab.
+      window.location.replace("#week")
     } catch {
       showToast("Couldn't sign out. Try again.")
     }
+  }
+
+  function handleDeleted() {
+    window.location.replace("#week")
+    markSignedOut()
+    showToast("Your account was deleted.")
   }
 
   function handleInviteAccepted(me: Me) {
@@ -50,6 +60,12 @@ export default function App() {
             runPasskey={() => acceptInvite(invite)}
             onSignedIn={handleInviteAccepted}
           />
+
+          <p className="footnote">
+            Your trips and week will be saved on this app's server. The person
+            who invited you runs it and can see what's saved there.
+          </p>
+
           <a className="link" href="#week">
             I already have a passkey
           </a>
@@ -63,15 +79,24 @@ export default function App() {
               showToast={showToast}
             />
           </div>
+
           <div hidden={page !== "trips"}>
             <TripsPage
               onUnauthorized={handleUnauthorized}
               showToast={showToast}
             />
           </div>
-          <button className="link" onClick={handleSignOut}>
-            Sign out
-          </button>
+
+          {/* Only on screen while open, so a new key is gone once you leave. */}
+          {page === "account" && (
+            <AccountPage
+              user={session.user}
+              onUnauthorized={handleUnauthorized}
+              showToast={showToast}
+              onSignOut={handleSignOut}
+              onDeleted={handleDeleted}
+            />
+          )}
         </>
       ) : session.status === "signedOut" ? (
         <PasskeyCard
