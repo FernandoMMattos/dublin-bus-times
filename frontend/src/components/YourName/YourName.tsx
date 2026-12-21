@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from "react"
+import { useState, type SubmitEvent } from "react"
 import { saveName, type Me } from "../../api/auth/auth"
 import styles from "./YourName.module.css"
 import { UnauthorizedError } from "../../api/client/client"
@@ -21,7 +21,7 @@ export default function YourName({
 
   const unchanged = name.trim() === (me.name ?? "")
 
-  async function save(event: ChangeEvent<HTMLFormElement>) {
+  async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setSaving(true)
     try {
