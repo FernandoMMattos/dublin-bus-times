@@ -49,8 +49,8 @@ export default function DeleteAccount({
     >
       <h2>Delete your account?</h2>
       <p className="hint">
-        This deletes your trips, your week and your Shortcut key from the server,
-        and signs you out. It can't be undone.
+        This deletes your trips, your week and your Shortcut key from the
+        server, and signs you out. It can't be undone.
       </p>
       <p className={`hint ${styles.passkey}`}>
         Your passkey stays in your phone's Passwords app. You can delete it
