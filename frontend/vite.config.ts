@@ -14,6 +14,7 @@ export default defineConfig({
       "/stops": backend,
       "/health": backend,
       "/auth": backend,
+      "/ntfy": backend,
     },
   },
   test: {

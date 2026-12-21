@@ -1,5 +1,6 @@
 import DeleteAccount from "../DeleteAccount/DeleteAccount"
 import ShortcutKey from "../ShortcutKey/ShortcutKey"
+import Notifications from "../Notifications/Notifications"
 import styles from "./AccountPage.module.css"
 
 type Props = {
@@ -21,6 +22,9 @@ export default function AccountPage({
     <section>
       <h2 className="section-title">Shortcut key</h2>
       <ShortcutKey onUnauthorized={onUnauthorized} showToast={showToast} />
+
+      <h2 className="section-title">Notifications</h2>
+      <Notifications onUnauthorized={onUnauthorized} showToast={showToast} />
 
       <h2 className="section-title">Privacy</h2>
       <div className={`card ${styles.privacy}`}>
