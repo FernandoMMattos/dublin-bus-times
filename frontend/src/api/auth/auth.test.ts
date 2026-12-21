@@ -6,6 +6,7 @@ import {
   makeShortcutKey,
   passkeyErrorMessage,
   passkeysSupported,
+  saveName,
   signInWithPasskey,
 } from "./auth"
 
@@ -49,8 +50,8 @@ afterEach(() => {
 
 describe("getMe", () => {
   test("says who's signed in", async () => {
-    serverRepliesInTurn([200, { user: "anna" }])
-    expect(await getMe()).toEqual({ user: "anna" })
+    serverRepliesInTurn([200, { user: "anna", name: null }])
+    expect(await getMe()).toEqual({ user: "anna", name: null })
   })
 
   test("a 401 means nobody is", async () => {
@@ -64,10 +65,10 @@ describe("acceptInvite", () => {
     phoneWithPasskeys()
     serverRepliesInTurn(
       [200, { challenge_id: "c1", options: { challenge: "abc" } }],
-      [200, { user: "anna" }],
+      [200, { user: "anna", name: null }],
     )
 
-    expect(await acceptInvite("inv")).toEqual({ user: "anna" })
+    expect(await acceptInvite("inv")).toEqual({ user: "anna", name: null })
 
     expect(sent(0)).toEqual({
       path: "/auth/register/options",
@@ -111,10 +112,10 @@ describe("signInWithPasskey", () => {
     phoneWithPasskeys()
     serverRepliesInTurn(
       [200, { challenge_id: "c2", options: { challenge: "xyz" } }],
-      [200, { user: "anna" }],
+      [200, { user: "anna", name: null }],
     )
 
-    expect(await signInWithPasskey()).toEqual({ user: "anna" })
+    expect(await signInWithPasskey()).toEqual({ user: "anna", name: null })
 
     expect(sent(0).path).toBe("/auth/sign-in/options")
     expect(navigator.credentials.get).toHaveBeenCalledWith({
@@ -180,6 +181,16 @@ describe("makeShortcutKey", () => {
     const [path, options] = vi.mocked(fetch).mock.calls[0]
     expect(path).toBe("/auth/shortcut-key")
     expect(options?.method).toBe("POST")
+  })
+})
+
+describe("saveName", () => {
+  test("sends the name and gets back who's signed in", async () => {
+    serverRepliesInTurn([200, { user: "anna", name: "Anna" }])
+
+    expect(await saveName("Anna")).toEqual({ user: "anna", name: "Anna" })
+    expect(sent(0)).toEqual({ path: "/auth/me/name", body: { name: "Anna" } })
+    expect(vi.mocked(fetch).mock.calls[0][1]?.method).toBe("PUT")
   })
 })
 

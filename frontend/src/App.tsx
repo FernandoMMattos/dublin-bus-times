@@ -90,7 +90,8 @@ export default function App() {
           {/* Only on screen while open, so a new key is gone once you leave. */}
           {page === "account" && (
             <AccountPage
-              user={session.user}
+              me={session.me}
+              onNameSaved={signIn}
               onUnauthorized={handleUnauthorized}
               showToast={showToast}
               onSignOut={handleSignOut}

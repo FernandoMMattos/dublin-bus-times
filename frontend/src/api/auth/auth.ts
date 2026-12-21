@@ -1,6 +1,6 @@
 import { UnauthorizedError, request } from "../client/client"
 
-export type Me = { user: string }
+export type Me = { user: string; name: string | null }
 
 type Challenge<Options> = { challenge_id: string; options: Options }
 
@@ -23,6 +23,13 @@ export async function makeShortcutKey(): Promise<string> {
     method: "POST",
   })
   return key
+}
+
+export function saveName(name: string): Promise<Me> {
+  return request<Me>("/auth/me/name", {
+    method: "PUT",
+    body: JSON.stringify({ name }),
+  })
 }
 
 export function deleteAccount(): Promise<void> {

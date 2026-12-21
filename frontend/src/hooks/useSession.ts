@@ -4,7 +4,7 @@ import { getMe, signOut as endSession, type Me } from "../api/auth/auth"
 export type Session =
   | { status: "checking" }
   | { status: "signedOut" }
-  | { status: "signedIn"; user: string }
+  | { status: "signedIn"; me: Me }
 
 const SIGNED_OUT: Session = { status: "signedOut" }
 
@@ -17,7 +17,7 @@ export function useSession() {
       .catch(() => null)
       .then((me) => {
         if (!current) return
-        setSession(me ? { status: "signedIn", user: me.user } : SIGNED_OUT)
+        setSession(me ? { status: "signedIn", me } : SIGNED_OUT)
       })
     return () => {
       current = false
@@ -25,7 +25,7 @@ export function useSession() {
   }, [])
 
   const signIn = useCallback((me: Me) => {
-    setSession({ status: "signedIn", user: me.user })
+    setSession({ status: "signedIn", me })
   }, [])
 
   const signOut = useCallback(async () => {
