@@ -104,9 +104,9 @@ npm install
 npm run dev
 ```
 
-Then, in `backend/`, run `uv run python -m app.cli invite me` and open the link it prints. Create a passkey with Windows Hello, Touch ID or your phone, and set up your shifts and journeys on the Trips tab.
+Then, in `backend/`, run `uv run python -m app.cli invite me` and open the link it prints. Create a passkey with Windows Hello, Touch ID or your phone, and set up your shifts and journeys on the Trips tab. The Account tab makes the key your Shortcut uses.
 
-You can also write your profile as a file: copy `profiles/example.yaml`, look up stop IDs with `uv run python -m app.cli find-stop data/GTFS_Dublin_Bus.zip "o'connell"`, and save it with `uv run python -m app.cli import-profile me profiles/me.yaml` and set up your shifts and journeys on the Trips tab. The Account tab makes the key your Shortcut uses.
+You can also write your profile as a file: copy `profiles/example.yaml`, look up stop IDs with `uv run python -m app.cli find-stop data/GTFS_Dublin_Bus.zip "o'connell"`, and save it with `uv run python -m app.cli import-profile me profiles/me.yaml`.
 
 ### Tests
 

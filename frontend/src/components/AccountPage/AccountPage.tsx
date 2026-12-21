@@ -22,7 +22,7 @@ export default function AccountPage({
       <h2 className="section-title">Shortcut key</h2>
       <ShortcutKey onUnauthorized={onUnauthorized} showToast={showToast} />
 
-      <h1 className="section-title">Privacy</h1>
+      <h2 className="section-title">Privacy</h2>
       <div className={`card ${styles.privacy}`}>
         <p>
           Other people using the app can't see your trips or your week. They're

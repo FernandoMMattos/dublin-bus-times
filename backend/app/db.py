@@ -2,7 +2,17 @@ import os
 import sqlite3
 from collections.abc import Iterator
 
-from app import auth, gtfs, invites, passkeys, profiles, schedule, sessions, watch
+from app import (
+    auth,
+    gtfs,
+    invites,
+    notify,
+    passkeys,
+    profiles,
+    schedule,
+    sessions,
+    watch,
+)
 
 DB_PATH = os.environ.get("DB_PATH", "bus_alarm.db")
 
@@ -16,6 +26,7 @@ def init_db(conn: sqlite3.Connection) -> None:
         conn.execute(statement)
     conn.execute(profiles.SCHEMA)
     conn.execute(watch.SCHEMA)
+    conn.execute(notify.SCHEMA)
     for statement in gtfs.SCHEMA:
         conn.execute(statement)
 

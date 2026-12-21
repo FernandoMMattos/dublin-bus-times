@@ -13,7 +13,7 @@ from app.db import DB_PATH, init_db
 from app.gtfs import NoTripsError, find_stops, load_feeds
 from app.invites import INVITE_LENGTH, create_invite
 from app.live import fetch_trip_updates
-from app.notify import send, shortcut_link
+from app.notify import save_topic, send_test, shortcut_link, topic_for
 from app.passkeys import APP_ORIGIN
 from app.profiles import (
     DUBLIN,
@@ -118,27 +118,21 @@ def main() -> None:
     refresh.add_argument("--force", action="store_true", help="load even if unchanged")
 
     notify = commands.add_parser(
-        "notify-test", help="send a test notification to your phone"
+        "notify-test", help="send a test notification to a user's phone"
     )
+    notify.add_argument("user_id")
     notify.add_argument("--shortcut", help="run this Shortcut when it's tapped")
+
+    topic = commands.add_parser(
+        "import-topic", help="give a user the ntfy topic in NTFY_TOPIC (not printed)"
+    )
+    topic.add_argument("user_id")
 
     args = parser.parse_args()
 
     if args.command == "find-stop":
         for stop in find_stops(args.feed, args.query):
             print(f"{stop.code:>6} {stop.id:<16} {stop.name}")
-        return
-
-    if args.command == "notify-test":
-        topic = os.environ.get("NTFY_TOPIC")
-        if not topic:
-            parser.exit(
-                1, "NTFY_TOPIC is not set. Add it to .env and use --env-file .env\n"
-            )
-        with httpx.Client(timeout=10) as client:
-            click = shortcut_link(args.shortcut) if args.shortcut else None
-            send(client, topic, "Bus Alarm", "Notifications work!", click)
-        print("Sent. Check your phone.")
         return
 
     conn = sqlite3.connect(DB_PATH)
@@ -165,6 +159,26 @@ def main() -> None:
             if token is None:
                 parser.exit(1, f"No user called '{args.user_id}'.\n")
             show_token(args.user_id, token)
+        elif args.command == "notify-test":
+            topic = topic_for(conn, args.user_id)
+            if topic is None:
+                parser.exit(
+                    1,
+                    f"No ntfy topic for '{args.user_id}'. "
+                    "Make one on the Account tab.\n",
+                )
+            with httpx.Client(timeout=10) as client:
+                click = shortcut_link(args.shortcut) if args.shortcut else None
+                send_test(client, topic, click)
+            print("Sent. Check your phone.")
+        elif args.command == "import-topic":
+            topic = os.environ.get("NTFY_TOPIC")
+            if not topic:
+                parser.exit(1, "NTFY_TOPIC is not set.\n")
+            if not user_exists(conn, args.user_id):
+                parser.exit(1, f"No user called '{args.user_id}'.\n")
+            save_topic(conn, args.user_id, topic)
+            print(f"Saved the topic from NTFY_TOPIC for {args.user_id}.")
         elif args.command == "import-profile":
             if not user_exists(conn, args.user_id):
                 parser.exit(

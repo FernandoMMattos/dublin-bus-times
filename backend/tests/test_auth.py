@@ -13,6 +13,7 @@ from app.auth import (
     user_for_token,
 )
 from app.invites import create_invite
+from app.notify import new_topic
 from app.profiles import Shift
 from app.schedule import DayPlan, save_days
 from app.sessions import create_session
@@ -91,6 +92,7 @@ def save_everything(conn, user_id):
     create_invite(conn, user_id, now)
     save_days(conn, user_id, {MONDAY: DayPlan.MORNING})
     save_watch(conn, Watch(user_id, MONDAY, Shift.MORNING, now))
+    new_topic(conn, user_id)
     with conn:
         conn.execute(
             "INSERT INTO passkeys (id, user_id, public_key, sign_count) "

@@ -47,7 +47,7 @@ def check(conn):
             conn,
             at(now),
             replan=lambda watch: new_plan,
-            notify=lambda title, message, click: sent.append((title, message)),
+            notify=lambda watch, title, message, click: sent.append((title, message)),
             shortcut=lambda watch: None,
         )
         return sent
@@ -125,7 +125,7 @@ def test_a_failed_replan_keeps_watching(conn):
 
 
 def test_a_failed_send_is_tried_again_next_time(conn, check):
-    def ntfy_down(title, message, click):
+    def ntfy_down(watch, title, message, click):
         raise httpx.ConnectError("no network")
 
     with pytest.raises(httpx.ConnectError):
@@ -148,7 +148,7 @@ def notifications(conn, new_plan: Plan | None) -> list[tuple[str, str, str | Non
         conn,
         at("05:45"),
         replan=lambda watch: new_plan,
-        notify=lambda *notification: sent.append(notification),
+        notify=lambda watch, *notification: sent.append(notification),
         shortcut=lambda watch: f"shortcuts://{watch.slot}",
     )
     return sent
@@ -192,3 +192,18 @@ def test_watching_survives_a_failed_check(caplog):
 
     assert len(calls) == 2
     assert "alarm check failed" in caplog.text
+
+
+def test_the_warning_says_whose_alarm_it_is(conn):
+    save_watch(conn, ALARM)
+    owners = []
+
+    check_watches(
+        conn,
+        at("05:45"),
+        replan=lambda watch: bus("06:25", "06:33"),
+        notify=lambda watch, *notification: owners.append(watch.user_id),
+        shortcut=lambda watch: None,
+    )
+
+    assert owners == ["me"]

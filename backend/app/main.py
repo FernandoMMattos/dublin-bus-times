@@ -19,7 +19,8 @@ from app.deps import Db, ShortcutUser, User, current_user
 from app.frontend import frontend_router
 from app.gtfs import Stop, get_stop, search_stops, unknown_stops, unloaded_stops
 from app.live import LiveFeed, fetch_trip_updates
-from app.notify import send, shortcut_link
+from app.notify import send, shortcut_link, topic_for
+from app.ntfy_routes import router as ntfy_router
 from app.planner import Plan, alarm_time, plan
 from app.profiles import DUBLIN, Profile, Shift, get_profile, save_profile
 from app.refresh import REFRESH_AT, load_new_stops, refresh_feeds, refresh_nightly
@@ -33,7 +34,6 @@ logger = logging.getLogger(__name__)
 
 GTFS_DIR = os.environ.get("GTFS_DIR")
 FRONTEND_DIR = os.environ.get("FRONTEND_DIR")
-NTFY_TOPIC = os.environ.get("NTFY_TOPIC")
 
 
 def refresh_timetables() -> None:
@@ -84,6 +84,21 @@ def alarm_shortcut(conn: sqlite3.Connection, watch: Watch) -> str | None:
     return shortcut_link(name) if name else None
 
 
+def alert(
+    conn: sqlite3.Connection,
+    client: httpx.Client,
+    watch: Watch,
+    title: str,
+    message: str,
+    click: str | None,
+) -> None:
+    topic = topic_for(conn, watch.user_id)
+    if topic is None:
+        logger.info("%s has no ntfy topic, so a warning wasn't sent", watch.user_id)
+        return
+    send(client, topic, title, message, click)
+
+
 def check_alarms() -> None:
     conn = sqlite3.connect(DB_PATH)
     try:
@@ -93,8 +108,8 @@ def check_alarms() -> None:
                 conn,
                 datetime.now(DUBLIN),
                 replan=lambda watch: replan(conn, watch),
-                notify=lambda title, message, click: send(
-                    client, NTFY_TOPIC, title, message, click
+                notify=lambda watch, title, message, click: alert(
+                    conn, client, watch, title, message, click
                 ),
                 shortcut=lambda watch: alarm_shortcut(conn, watch),
             )
@@ -114,20 +129,20 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         ).start()
         logger.info("timetable refresh scheduled daily at %s", f"{REFRESH_AT:%H:%M}")
 
-    if NTFY_TOPIC:
-        threading.Thread(
-            target=watch_forever,
-            args=(stop, check_alarms),
-            name="alarm-watch",
-            daemon=True,
-        ).start()
-        logger.info("watching alarms for changes")
+    threading.Thread(
+        target=watch_forever,
+        args=(stop, check_alarms),
+        name="alarm-watch",
+        daemon=True,
+    ).start()
+    logger.info("watching alarms for changes")
     yield
     stop.set()
 
 
 app = FastAPI(title="Dublin Bus Alarm", lifespan=lifespan)
 app.include_router(auth_router)
+app.include_router(ntfy_router)
 
 
 @cache

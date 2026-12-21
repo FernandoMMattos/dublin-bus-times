@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date, datetime, time
 
 import httpx
@@ -5,7 +6,8 @@ import pytest
 from google.transit.gtfs_realtime_pb2 import FeedMessage, TripDescriptor
 
 from app.live import LiveFeed
-from app.main import alarm_shortcut, app, get_live, replan
+from app.main import alarm_shortcut, alert, app, get_live, replan
+from app.notify import new_topic
 from app.profiles import DUBLIN, Journey, Profile, Shift, ShiftTimes, save_profile
 from app.watch import Watch, load_watches
 
@@ -201,3 +203,28 @@ def test_alarm_shortcut_runs_the_shortcut_for_that_shift(conn):
 def test_alarm_shortcut_is_none_if_the_profile_names_none(conn):
     save_profile(conn, "me", PROFILE)
     assert alarm_shortcut(conn, MORNING_ALARM) is None
+
+
+def alert_urls(conn, watch: Watch) -> list[str]:
+    """Send a warning about this alarm and return where each one went."""
+    urls = []
+
+    def ntfy(request: httpx.Request) -> httpx.Response:
+        urls.append(str(request.url))
+        return httpx.Response(200)
+
+    with httpx.Client(transport=httpx.MockTransport(ntfy)) as client:
+        alert(conn, client, watch, "Leave now", "Take the 39A", None)
+    return urls
+
+
+def test_alert_goes_to_the_owners_topic(conn):
+    new_topic(conn, "me")
+    theirs = new_topic(conn, "friend")
+    friends_alarm = replace(MORNING_ALARM, user_id="friend")
+
+    assert alert_urls(conn, friends_alarm) == [f"https://ntfy.sh/{theirs}"]
+
+
+def test_alert_without_a_topic_sends_nothing(conn):
+    assert alert_urls(conn, MORNING_ALARM) == []

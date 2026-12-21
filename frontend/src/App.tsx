@@ -30,7 +30,7 @@ export default function App() {
   async function handleSignOut() {
     try {
       await signOut()
-      //Whoever sign in next start on their week, not on this tab.
+      //Whoever signs in next start on their week, not on this tab.
       window.location.replace("#week")
     } catch {
       showToast("Couldn't sign out. Try again.")

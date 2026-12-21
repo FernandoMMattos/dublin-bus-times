@@ -88,6 +88,9 @@ def test_writing_needs_a_token(anon_client, conn):
         ("GET", "/auth/me"),
         ("POST", "/auth/shortcut-key"),
         ("DELETE", "/auth/me"),
+        ("GET", "/ntfy/topic"),
+        ("POST", "/ntfy/topic"),
+        ("POST", "/ntfy/test"),
     ],
 )
 def test_the_shortcut_key_only_works_for_plans(shortcut, method, path):

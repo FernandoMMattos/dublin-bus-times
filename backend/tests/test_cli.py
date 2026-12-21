@@ -9,6 +9,7 @@ from app.auth import create_user
 from app.db import init_db
 from app.gtfs import NoTripsError
 from app.invites import invited_user
+from app.notify import topic_for
 from app.passkeys import APP_ORIGIN
 from app.profiles import get_profile, load_profile, save_profile
 
@@ -49,30 +50,32 @@ def test_refresh_without_trips_explains_the_problem(refresh, capsys):
 
 
 @pytest.fixture
-def notify_test(monkeypatch):
-    def run(*args: str) -> list[str | None]:
-        """Run notify-test and return the tap link of each notification sent."""
-        links = []
+def notify_test(monkeypatch, admin):
+    """Give "me" a topic, then run notify-test and return the topic and tap
+    link of each test sent."""
+    monkeypatch.setenv("NTFY_TOPIC", "bus-test")
+    admin("import-topic", "me")
 
-        def fake_send(client, topic, title, message, click=None):
-            links.append(click)
-
-        monkeypatch.setenv("NTFY_TOPIC", "bus-test")
-        monkeypatch.setattr(cli, "send", fake_send)
-        monkeypatch.setattr("sys.argv", ["cli", "notify-test", *args])
-        cli.main()
-        return links
+    def run(*args: str) -> list[tuple[str, str | None]]:
+        sent = []
+        monkeypatch.setattr(
+            cli,
+            "send_test",
+            lambda client, topic, click=None: sent.append((topic, click)),
+        )
+        admin("notify-test", "me", *args)
+        return sent
 
     return run
 
 
 def test_notify_test_can_run_a_shortcut_when_tapped(notify_test):
-    links = notify_test("--shortcut", "Click test")
-    assert links == ["shortcuts://run-shortcut?name=Click%20test"]
+    sent = notify_test("--shortcut", "Click test")
+    assert sent == [("bus-test", "shortcuts://run-shortcut?name=Click%20test")]
 
 
 def test_notify_test_without_a_shortcut_has_no_link(notify_test):
-    assert notify_test() == [None]
+    assert notify_test() == [("bus-test", None)]
 
 
 @pytest.fixture
@@ -137,3 +140,40 @@ def test_invite_for_an_existing_user_adds_to_their_account(admin, capsys):
     assert "Created" not in out
     token = out.splitlines()[-1].removeprefix(f"{APP_ORIGIN}/#invite=")
     assert invited_user(conn, token, datetime.now(UTC)) == "me"
+
+
+def test_import_topic_saves_it_without_printing_it(admin, monkeypatch, capsys):
+    monkeypatch.setenv("NTFY_TOPIC", "bus-secret-topic")
+
+    conn = admin("import-topic", "me")
+
+    assert topic_for(conn, "me") == "bus-secret-topic"
+    assert "bus-secret-topic" not in capsys.readouterr().out
+
+
+def test_import_topic_needs_ntfy_topic(admin, monkeypatch, capsys):
+    monkeypatch.delenv("NTFY_TOPIC", raising=False)
+
+    with pytest.raises(SystemExit) as error:
+        admin("import-topic", "me")
+
+    assert error.value.code == 1
+    assert "NTFY_TOPIC is not set" in capsys.readouterr().err
+
+
+def test_import_topic_for_an_unknown_user(admin, monkeypatch, capsys):
+    monkeypatch.setenv("NTFY_TOPIC", "bus-secret-topic")
+
+    with pytest.raises(SystemExit) as error:
+        admin("import-topic", "nobody")
+
+    assert error.value.code == 1
+    assert "No user called 'nobody'" in capsys.readouterr().err
+
+
+def test_notify_test_without_a_topic(admin, capsys):
+    with pytest.raises(SystemExit) as error:
+        admin("notify-test", "me")
+
+    assert error.value.code == 1
+    assert "No ntfy topic for 'me'" in capsys.readouterr().err
