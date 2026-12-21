@@ -3,12 +3,13 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
 from app import passkeys
 from app.auth import delete_user, reset_token
 from app.deps import SESSION_COOKIE, Db, User, session_cookie
 from app.invites import invited_user, use_invite
+from app.names import name_for, save_name
 from app.passkeys import PasskeyError
 from app.sessions import create_session, end_session
 
@@ -24,6 +25,12 @@ BAD_PASSKEY = "That passkey didn't work. Try again."
 
 class Me(BaseModel):
     user: str
+    name: str | None
+
+
+class NameBody(BaseModel):
+    # Spaces at either end are dropped before the length is checked.
+    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]
 
 
 class Challenge(BaseModel):
@@ -50,6 +57,10 @@ class ShortcutKey(BaseModel):
     key: str
 
 
+def me(db: Db, user_id: str) -> Me:
+    return Me(user=user_id, name=name_for(db, user_id))
+
+
 def start_session(response: Response, db: Db, user_id: str) -> Me:
     token = create_session(db, user_id, datetime.now(UTC))
     response.set_cookie(
@@ -60,7 +71,7 @@ def start_session(response: Response, db: Db, user_id: str) -> Me:
         httponly=True,
         samesite="strict",
     )
-    return Me(user=user_id)
+    return me(db, user_id)
 
 
 def forget_session_cookie(response: Response) -> None:
@@ -77,8 +88,15 @@ def invited(db: Db, invite: str) -> str:
 
 
 @router.get("/me")
-def read_me(user: User) -> Me:
-    return Me(user=user)
+def read_me(db: Db, user: User) -> Me:
+    return me(db, user)
+
+
+@router.put("/me/name")
+def change_name(body: NameBody, db: Db, user: User) -> Me:
+    save_name(db, user, body.name or None)
+    logger.info("%s changed their name", user)
+    return me(db, user)
 
 
 @router.delete("/me", status_code=204)

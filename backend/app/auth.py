@@ -59,6 +59,7 @@ USER_TABLES = (
     "passkeys",
     "invites",
     "ntfy_topics",
+    "names",
     "profiles",
     "schedule",
     "watches",

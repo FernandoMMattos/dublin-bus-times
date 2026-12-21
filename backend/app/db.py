@@ -6,6 +6,7 @@ from app import (
     auth,
     gtfs,
     invites,
+    names,
     notify,
     passkeys,
     profiles,
@@ -27,6 +28,7 @@ def init_db(conn: sqlite3.Connection) -> None:
     conn.execute(profiles.SCHEMA)
     conn.execute(watch.SCHEMA)
     conn.execute(notify.SCHEMA)
+    conn.execute(names.SCHEMA)
     for statement in gtfs.SCHEMA:
         conn.execute(statement)
 

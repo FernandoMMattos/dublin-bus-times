@@ -15,7 +15,7 @@ def test_me_with_a_session(client):
     response = client.get("/auth/me")
 
     assert response.status_code == 200
-    assert response.json() == {"user": "me"}
+    assert response.json() == {"user": "me", "name": None}
 
 
 def test_me_needs_signing_in(anon_client):
@@ -75,6 +75,64 @@ def test_delete_my_account(client, shortcut, conn):
     assert shortcut.get("/plan", params={"slot": "morning"}).status_code == 401
 
 
+def test_change_my_name(client):
+    response = client.put("/auth/me/name", json={"name": "Anna"})
+
+    assert response.status_code == 200
+    assert response.json() == {"user": "me", "name": "Anna"}
+    assert client.get("/auth/me").json() == {"user": "me", "name": "Anna"}
+
+
+def test_a_new_name_replaces_the_old_one(client):
+    client.put("/auth/me/name", json={"name": "Anna"})
+
+    client.put("/auth/me/name", json={"name": "Anna Byrne"})
+
+    assert client.get("/auth/me").json()["name"] == "Anna Byrne"
+
+
+def test_spaces_around_a_name_are_dropped(client):
+    response = client.put("/auth/me/name", json={"name": "  Anna Byrne  "})
+
+    assert response.json()["name"] == "Anna Byrne"
+
+
+@pytest.mark.parametrize("empty", ["", "   "])
+def test_an_empty_name_forgets_it(client, empty):
+    client.put("/auth/me/name", json={"name": "Anna"})
+
+    response = client.put("/auth/me/name", json={"name": empty})
+
+    assert response.json() == {"user": "me", "name": None}
+
+
+@pytest.mark.parametrize(
+    ("name", "status"), [("A" * 40, 200), ("A" * 41, 422), (" " + "A" * 40, 200)]
+)
+def test_a_name_has_at_most_40_letters(client, name, status):
+    assert client.put("/auth/me/name", json={"name": name}).status_code == status
+
+
+def test_my_name_is_mine_only(client, sign_in, conn):
+    create_user(conn, "friend")
+    client.put("/auth/me/name", json={"name": "Anna"})
+
+    assert sign_in("friend").get("/auth/me").json() == {"user": "friend", "name": None}
+
+
+def test_the_name_comes_back_when_signing_in(browser, invite):
+    phone = FakePhone()
+    accept(browser, invite, phone)
+    browser.put("/auth/me/name", json={"name": "Anna"})
+    other = TestClient(app, base_url="https://testserver")
+
+    assert sign_in_with(other, phone).json() == {"user": "anna", "name": "Anna"}
+
+
+def test_changing_a_name_needs_signing_in(anon_client):
+    assert anon_client.put("/auth/me/name", json={"name": "Anna"}).status_code == 401
+
+
 def test_deleting_an_account_needs_signing_in(anon_client):
     assert anon_client.delete("/auth/me").status_code == 401
 
@@ -119,8 +177,8 @@ def test_an_invite_adds_a_passkey_and_signs_in(browser, invite):
     response = accept(browser, invite, FakePhone())
 
     assert response.status_code == 200
-    assert response.json() == {"user": "anna"}
-    assert browser.get("/auth/me").json() == {"user": "anna"}
+    assert response.json() == {"user": "anna", "name": None}
+    assert browser.get("/auth/me").json() == {"user": "anna", "name": None}
 
 
 def test_the_session_cookie_is_locked_down(browser, invite):
@@ -164,8 +222,8 @@ def test_the_passkey_signs_in_on_another_browser(browser, invite):
 
     response = sign_in_with(other, phone)
 
-    assert response.json() == {"user": "anna"}
-    assert other.get("/auth/me").json() == {"user": "anna"}
+    assert response.json() == {"user": "anna", "name": None}
+    assert other.get("/auth/me").json() == {"user": "anna", "name": None}
 
 
 def test_unknown_passkey_doesnt_sign_in(browser):
