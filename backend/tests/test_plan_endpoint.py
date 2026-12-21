@@ -6,7 +6,7 @@ import pytest
 from google.transit.gtfs_realtime_pb2 import FeedMessage, TripDescriptor
 
 from app.live import LiveFeed
-from app.main import alarm_shortcut, alert, app, get_live, get_now, replan
+from app.main import ALARM_SHORTCUT, alert, app, get_live, get_now, replan
 from app.notify import new_topic
 from app.profiles import DUBLIN, Journey, Profile, Shift, ShiftTimes, save_profile
 from app.watch import Watch, load_watches
@@ -258,21 +258,8 @@ def test_replan_without_a_profile_fails_loudly(conn):
         replan(conn, MORNING_ALARM)
 
 
-def test_alarm_shortcut_runs_the_shortcut_for_that_shift(conn):
-    shortcuts = {Shift.MORNING: "Bus alarm (morning)"}
-    save_profile(conn, "me", PROFILE.model_copy(update={"shortcuts": shortcuts}))
-
-    link = alarm_shortcut(conn, MORNING_ALARM)
-
-    assert link == "shortcuts://run-shortcut?name=Bus%20alarm%20%28morning%29"
-
-
-def test_alarm_shortcut_runs_the_shared_shortcut_by_default(conn):
-    save_profile(conn, "me", PROFILE)
-
-    link = alarm_shortcut(conn, MORNING_ALARM)
-
-    assert link == "shortcuts://run-shortcut?name=Bus%20alarm"
+def test_tapping_a_warning_runs_the_shared_shortcut():
+    assert ALARM_SHORTCUT == "shortcuts://run-shortcut?name=Bus%20alarm"
 
 
 def alert_urls(conn, watch: Watch) -> list[str]:

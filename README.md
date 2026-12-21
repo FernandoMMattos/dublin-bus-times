@@ -21,7 +21,7 @@ flowchart LR
     Shortcut --> Alarm["iPhone alarm"]
 ```
 
-For a 14:00 shift, `GET /plan?slot=evening` returns:
+On a day with a 14:00 shift, `GET /plan` works out which shift it is from my week and returns:
 
 ```json
 {
@@ -104,7 +104,7 @@ npm install
 npm run dev
 ```
 
-Then, in `backend/`, run `uv run python -m app.cli invite me` and open the link it prints. Create a passkey with Windows Hello, Touch ID or your phone, and set up your shifts and journeys on the Trips tab. The Account tab makes the key your Shortcut uses.
+Then, in `backend/`, run `uv run python -m app.cli invite me` and open the link it prints. Create a passkey with Windows Hello, Touch ID or your phone, and set up your shifts and journeys on the Trips tab. The Account tab makes the key your Shortcut uses and links the shared Shortcut, with the steps to set it up on an iPhone.
 
 You can also write your profile as a file: copy `profiles/example.yaml`, look up stop IDs with `uv run python -m app.cli find-stop data/GTFS_Dublin_Bus.zip "o'connell"`, and save it with `uv run python -m app.cli import-profile me profiles/me.yaml`.
 

@@ -31,10 +31,9 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
-# The name of the shared Shortcut everyone installs. Tapping a warning runs it
-# again, so it must match the name on the phone exactly.
-
-SHORTCUT_NAME = "Bus alarm"
+# Tapping a warning runs the shared "Bus alarm" Shortcut again to move the
+# alarm, so the name must match the one on the phone exactly.
+ALARM_SHORTCUT = shortcut_link("Bus alarm")
 
 GTFS_DIR = os.environ.get("GTFS_DIR")
 FRONTEND_DIR = os.environ.get("FRONTEND_DIR")
@@ -81,14 +80,6 @@ def replan(conn: sqlite3.Connection, watch: Watch) -> Plan | None:
     return plan(conn, profile.journeys, start, trips)
 
 
-def alarm_shortcut(conn: sqlite3.Connection, watch: Watch) -> str:
-    """A link to the Shortcut that set this alarm: the shared one, unless the
-    profile names its own."""
-    profile = get_profile(conn, watch.user_id)
-    name = profile.shortcuts.get(watch.slot) if profile else None
-    return shortcut_link(name or SHORTCUT_NAME)
-
-
 def alert(
     conn: sqlite3.Connection,
     client: httpx.Client,
@@ -116,7 +107,7 @@ def check_alarms() -> None:
                 notify=lambda watch, title, message, click: alert(
                     conn, client, watch, title, message, click
                 ),
-                shortcut=lambda watch: alarm_shortcut(conn, watch),
+                shortcut=lambda watch: ALARM_SHORTCUT,
             )
     finally:
         conn.close()

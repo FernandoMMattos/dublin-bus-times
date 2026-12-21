@@ -31,7 +31,6 @@ export type Journey = {
 export type Profile = {
   shifts: Record<Shift, ShiftTimes>
   journeys: Journey[]
-  shortcuts: Partial<Record<Shift, string>>
 }
 
 export function getProfile(): Promise<Profile | null> {

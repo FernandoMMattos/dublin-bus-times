@@ -115,18 +115,6 @@ def test_stop_ids_lists_each_stop_once(profile):
     assert profile.stop_ids() == {"HOME", "WORK", "LUAS_WORK"}
 
 
-def test_shortcuts_are_optional(profile):
-    assert profile.shortcuts == {}
-
-
-def test_shortcuts_are_named_per_shift(profile):
-    data = {**profile.model_dump(), "shortcuts": {"morning": "Bus alarm (morning)"}}
-
-    assert Profile.model_validate(data).shortcuts == {
-        Shift.MORNING: "Bus alarm (morning)"
-    }
-
-
 def test_profile_needs_times_for_every_shift():
     with pytest.raises(ValidationError, match="missing times for: evening"):
         Profile.model_validate(
@@ -152,9 +140,14 @@ def test_saved_profile_comes_back_the_same(conn, profile):
     assert get_profile(conn, "me") == profile
 
 
-def test_a_profile_saved_with_a_name_still_loads(conn, profile):
-    """Profiles saved before the name was dropped still have one in their JSON."""
-    old = {**profile.model_dump(mode="json"), "name": "me"}
+@pytest.mark.parametrize(
+    "old_field",
+    [{"name": "me"}, {"shortcuts": {"morning": "Bus alarm (morning)"}}],
+    ids=["name", "shortcuts"],
+)
+def test_a_profile_saved_with_a_dropped_field_still_loads(conn, profile, old_field):
+    """Profiles saved before a field was dropped still have it in their JSON."""
+    old = {**profile.model_dump(mode="json"), **old_field}
     with conn:
         conn.execute(
             "INSERT INTO profiles (user_id, profile) VALUES (?, ?)",
@@ -166,7 +159,7 @@ def test_a_profile_saved_with_a_name_still_loads(conn, profile):
 
 def test_saving_again_replaces_the_profile(conn, profile):
     save_profile(conn, "me", profile)
-    changed = profile.model_copy(update={"shortcuts": {Shift.MORNING: "Bus alarm"}})
+    changed = profile.model_copy(update={"journeys": profile.journeys * 2})
 
     save_profile(conn, "me", changed)
 

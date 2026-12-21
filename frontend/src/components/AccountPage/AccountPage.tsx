@@ -1,5 +1,6 @@
 import DeleteAccount from "../DeleteAccount/DeleteAccount"
 import ShortcutKey from "../ShortcutKey/ShortcutKey"
+import ShortcutSetup from "../ShortcutSetup/ShortcutSetup"
 import Notifications from "../Notifications/Notifications"
 import styles from "./AccountPage.module.css"
 
@@ -22,6 +23,9 @@ export default function AccountPage({
     <section>
       <h2 className="section-title">Shortcut key</h2>
       <ShortcutKey onUnauthorized={onUnauthorized} showToast={showToast} />
+
+      <h2 className="section-title">Alarm Shortcut</h2>
+      <ShortcutSetup />
 
       <h2 className="section-title">Notifications</h2>
       <Notifications onUnauthorized={onUnauthorized} showToast={showToast} />

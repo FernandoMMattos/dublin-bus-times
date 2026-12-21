@@ -10,7 +10,6 @@ const PROFILE: Profile = {
     evening: { default: "14:00", overrides: {} },
   },
   journeys: [],
-  shortcuts: { morning: "Bus alarm" },
 }
 
 describe("setOverride", () => {
@@ -75,7 +74,7 @@ describe("tidyProfile", () => {
 
   test("keeps the rest of the profile", () => {
     const tidy = tidyProfile(fromServer)
-    expect(tidy.shortcuts).toEqual({ morning: "Bus alarm" })
+    expect(tidy.journeys).toBe(fromServer.journeys)
   })
 })
 

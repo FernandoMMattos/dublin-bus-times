@@ -33,7 +33,6 @@ const NEW_PROFILE: Profile = {
     evening: { default: "14:00", overrides: {} },
   },
   journeys: [],
-  shortcuts: {},
 }
 
 type Props = {

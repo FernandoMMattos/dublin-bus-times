@@ -112,6 +112,8 @@ button {
   background: var(--blue);
   color: #ffffff;
   font-weight: 600;
+  text-align: center;
+  text-decoration: none;
   transition:
     transform 0.15s ease,
     background-color 0.2s ease;
