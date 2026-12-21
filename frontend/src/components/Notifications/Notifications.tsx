@@ -3,7 +3,7 @@ import { UnauthorizedError } from "../../api/client/client"
 import { getTopic, makeTopic, sendTestAlert } from "../../api/ntfy/ntfy"
 import styles from "./Notifications.module.css"
 
-const NTFY_APP = "https://apps.apple.com/com/ntfy/id1625396347"
+const NTFY_APP = "https://apps.apple.com/app/ntfy/id1625396347"
 
 type Status = "loading" | "ready" | "failed"
 
@@ -52,7 +52,7 @@ export default function Notifications({ onUnauthorized, showToast }: Props) {
       setTopic(await makeTopic())
     } catch (error) {
       if (error instanceof UnauthorizedError) return onUnauthorized()
-      showToast("Couldn't make topic. Try again.")
+      showToast("Couldn't make a topic. Try again.")
     } finally {
       setBusy(null)
     }
@@ -91,7 +91,15 @@ export default function Notifications({ onUnauthorized, showToast }: Props) {
   if (status === "loading") {
     return (
       <div className={`card ${styles.card}`}>
-        <p className="hint">Couldn't load your notification.</p>
+        <p className="hint">Loading...</p>
+      </div>
+    )
+  }
+
+  if (status === "failed") {
+    return (
+      <div className={`card ${styles.card}`}>
+        <p className="hint">Couldn't load your notifications.</p>
         <button className={styles.retry} onClick={retry}>
           Try again
         </button>
@@ -121,10 +129,10 @@ export default function Notifications({ onUnauthorized, showToast }: Props) {
     <div className={`card ${styles.card}`}>
       <ol className={styles.steps}>
         <li>
-          Get <a href={NTFY_APP}>ntfy from the App Store</a>
+          Get <a href={NTFY_APP}>ntfy from the App Store</a>.
         </li>
         <li>
-          in ntfy, tap <strong>+</strong>, paste this topic and tap{" "}
+          In ntfy, tap <strong>+</strong>, paste this topic and tap{" "}
           <strong>Subscribe</strong>
           <code className={styles.topic}>{topic}</code>
           <button className={styles.copy} onClick={copyTopic}>
