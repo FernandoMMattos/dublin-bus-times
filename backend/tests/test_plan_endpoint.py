@@ -6,7 +6,7 @@ import pytest
 from google.transit.gtfs_realtime_pb2 import FeedMessage, TripDescriptor
 
 from app.live import LiveFeed
-from app.main import alarm_shortcut, alert, app, get_live, replan
+from app.main import alarm_shortcut, alert, app, get_live, get_now, replan
 from app.notify import new_topic
 from app.profiles import DUBLIN, Journey, Profile, Shift, ShiftTimes, save_profile
 from app.watch import Watch, load_watches
@@ -29,11 +29,19 @@ PROFILE = Profile(
 MONDAY = "2026-12-14"
 
 
+def it_is(hour: int, minute: int = 0) -> None:
+    """Set the server's clock to this time on MONDAY."""
+    now = datetime(2026, 12, 14, hour, minute, tzinfo=DUBLIN)
+    app.dependency_overrides[get_now] = lambda: now
+
+
 @pytest.fixture
 def planner(client, key, loaded):
-    """Saves the week like the web app and asks for plans like the Shortcut."""
+    """Saves the week like the web app and asks for plans like the Shortcut,
+    at 05:30 on MONDAY, when the morning automation runs."""
     save_profile(loaded, "me", PROFILE)
     app.dependency_overrides[get_live] = lambda: LiveFeed(FeedMessage)
+    it_is(5, 30)
     client.headers["Authorization"] = f"Bearer {key}"
     return client
 
@@ -75,6 +83,65 @@ def test_says_so_when_no_trip_gets_you_there(planner):
 
     assert body["leave_at"] is None
     assert body["message"] == "No trip gets you to work by 14:00"
+
+
+@pytest.mark.parametrize("shift", ["morning", "evening"])
+def test_without_a_slot_it_plans_the_days_shift(planner, shift):
+    planner.put("/schedule", json={"days": {MONDAY: shift}})
+
+    body = planner.get("/plan", params={"day": MONDAY}).json()
+
+    assert body["slot"] == shift
+
+
+@pytest.mark.parametrize("week", [{MONDAY: "off"}, {}], ids=["off", "not-planned"])
+def test_without_a_slot_on_a_day_off(planner, week):
+    planner.put("/schedule", json={"days": week})
+
+    body = planner.get("/plan", params={"day": MONDAY}).json()
+
+    assert body["slot"] is None
+    assert body["leave_at"] is None
+    assert body["message"] == "No shift on Mon 14 Dec"
+
+
+def test_without_a_day_it_plans_today(planner):
+    planner.put("/schedule", json={"days": {MONDAY: "morning"}})
+
+    body = planner.get("/plan").json()
+
+    assert (body["day"], body["leave_at"]) == (MONDAY, "06:25:00")
+
+
+def test_no_alarm_once_the_shift_has_started(planner):
+    planner.put("/schedule", json={"days": {MONDAY: "morning"}})
+    it_is(12, 30)
+
+    body = planner.get("/plan", params={"watch": True}).json()
+
+    assert body["leave_at"] is None
+    assert body["message"] == "Your morning shift started at 07:00"
+
+
+@pytest.mark.parametrize("minute", [25, 26])
+def test_no_alarm_once_its_time_to_leave(planner, conn, minute):
+    planner.put("/schedule", json={"days": {MONDAY: "morning"}})
+    it_is(6, minute)
+
+    body = planner.get("/plan", params={"watch": True}).json()
+
+    assert body["leave_at"] is None
+    assert body["message"] == (
+        "Too late for an alarm: you had to leave at 06:25 for the 39A at 06:30 (Bus)"
+    )
+    assert load_watches(conn) == []
+
+
+def test_an_alarm_a_minute_from_now(planner):
+    planner.put("/schedule", json={"days": {MONDAY: "morning"}})
+    it_is(6, 24)
+
+    assert planner.get("/plan").json()["leave_at"] == "06:25:00"
 
 
 def test_unknown_slot_is_rejected(planner):
@@ -200,9 +267,12 @@ def test_alarm_shortcut_runs_the_shortcut_for_that_shift(conn):
     assert link == "shortcuts://run-shortcut?name=Bus%20alarm%20%28morning%29"
 
 
-def test_alarm_shortcut_is_none_if_the_profile_names_none(conn):
+def test_alarm_shortcut_runs_the_shared_shortcut_by_default(conn):
     save_profile(conn, "me", PROFILE)
-    assert alarm_shortcut(conn, MORNING_ALARM) is None
+
+    link = alarm_shortcut(conn, MORNING_ALARM)
+
+    assert link == "shortcuts://run-shortcut?name=Bus%20alarm"
 
 
 def alert_urls(conn, watch: Watch) -> list[str]:

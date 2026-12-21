@@ -133,7 +133,7 @@ export default function Notifications({ onUnauthorized, showToast }: Props) {
         </li>
         <li>
           In ntfy, tap <strong>+</strong>, paste this topic and tap{" "}
-          <strong>Subscribe</strong>
+          <strong>Subscribe</strong>.
           <code className={styles.topic}>{topic}</code>
           <button className={styles.copy} onClick={copyTopic}>
             Copy topic

@@ -31,6 +31,10 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
+# The name of the shared Shortcut everyone installs. Tapping a warning runs it
+# again, so it must match the name on the phone exactly.
+
+SHORTCUT_NAME = "Bus alarm"
 
 GTFS_DIR = os.environ.get("GTFS_DIR")
 FRONTEND_DIR = os.environ.get("FRONTEND_DIR")
@@ -77,11 +81,12 @@ def replan(conn: sqlite3.Connection, watch: Watch) -> Plan | None:
     return plan(conn, profile.journeys, start, trips)
 
 
-def alarm_shortcut(conn: sqlite3.Connection, watch: Watch) -> str | None:
-    """A link to the Shortcut that set this alarm, if the profile names it"""
+def alarm_shortcut(conn: sqlite3.Connection, watch: Watch) -> str:
+    """A link to the Shortcut that set this alarm: the shared one, unless the
+    profile names its own."""
     profile = get_profile(conn, watch.user_id)
     name = profile.shortcuts.get(watch.slot) if profile else None
-    return shortcut_link(name) if name else None
+    return shortcut_link(name or SHORTCUT_NAME)
 
 
 def alert(
@@ -156,6 +161,14 @@ def get_live() -> LiveFeed | None:
 Live = Annotated[LiveFeed | None, Depends(get_live)]
 
 
+def get_now() -> datetime:
+    return datetime.now(DUBLIN)
+
+
+# A dependency, so tests can say what time it is.
+Now = Annotated[datetime, Depends(get_now)]
+
+
 def profile_or_404(db: sqlite3.Connection, user: str) -> Profile:
     profile = get_profile(db, user)
     if profile is None:
@@ -177,7 +190,7 @@ class Trip(BaseModel):
 
 class PlanResponse(BaseModel):
     day: date
-    slot: Shift
+    slot: Shift | None
     message: str
     leave_at: time | None = None
     trip: Trip | None = None
@@ -244,23 +257,39 @@ def read_stop(stop_id: str, db: Db) -> Stop:
 
 @app.get("/plan")
 def get_plan(
-    slot: Shift,
     db: Db,
     user: ShortcutUser,
     live: Live,
+    now: Now,
+    slot: Shift | None = None,
     day: date | None = None,
     watch: bool = False,
 ) -> PlanResponse:
+    """When to leave for work. Without a slot it plans the shift in your week
+    for that day, so one Shortcut can run for both shifts."""
     profile = profile_or_404(db, user)
-    day = day or datetime.now(DUBLIN).date()
-    if get_days(db, user, day, day).get(day) != DayPlan(slot):
+    day = day or now.date()
+    working = get_days(db, user, day, day).get(day, DayPlan.OFF)
+    if slot is None:
+        if working == DayPlan.OFF:
+            return PlanResponse(
+                day=day, slot=None, message=f"No shift on {day:%a %d %b}"
+            )
+        slot = Shift(working)
+    elif working != DayPlan(slot):
         return PlanResponse(
             day=day, slot=slot, message=f"No {slot} shift on {day:%a %d %b}"
         )
 
+    # An alarm for a time that's gone would ring tomorrow instead.
+    start = profile.shifts[slot].start_on(day)
+    if start <= now:
+        return PlanResponse(
+            day=day, slot=slot, message=f"Your {slot} shift started at {start:%H:%M}"
+        )
+
     trips = live.trips() if live is not None else None
     note = "" if trips is not None else " [timetable only: live data unavailable]"
-    start = profile.shifts[slot].start_on(day)
     best = plan(db, profile.journeys, start, trips)
     if best is None:
         return PlanResponse(
@@ -269,12 +298,22 @@ def get_plan(
             message=f"No trip gets you to work by {start:%H:%M}{note}",
         )
 
+    trip = best.departure
+    alarm = rings_at(best)
+    if alarm <= now:
+        return PlanResponse(
+            day=day,
+            slot=slot,
+            message=(
+                f"Too late for an alarm: you had to leave at {best.leave_at:%H:%M} "
+                f"for the {trip.route} at {trip.departs:%H:%M} ({best.journey})"
+            ),
+        )
+
     if watch:
-        alarm = rings_at(best)
         save_watch(db, Watch(user, day, slot, alarm))
         logger.info("watching %s's %s alarm at %s", user, slot, f"{alarm:%H:%M}")
 
-    trip = best.departure
     return PlanResponse(
         day=day,
         slot=slot,
