@@ -37,7 +37,7 @@ export default function ShortcutKey({ onUnauthorized, showToast }: Props) {
     <div className={`card ${styles.card}`}>
       <p className="hint">
         Your alarm Shortcut uses this key to ask when to leave. It can't see or
-        change or trips.
+        change your trips.
       </p>
       {newKey ? (
         <>

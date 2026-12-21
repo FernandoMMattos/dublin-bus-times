@@ -17,7 +17,7 @@ export function signOut(): Promise<void> {
   return request("/auth/sign-out", { method: "POST" })
 }
 
-//The old key stops working as soon as the server makes this one.
+// The old key stops working as soon as the server makes this one.
 export async function makeShortcutKey(): Promise<string> {
   const { key } = await request<{ key: string }>("/auth/shortcut-key", {
     method: "POST",
