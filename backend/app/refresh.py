@@ -1,5 +1,6 @@
 import filecmp
 import logging
+import multiprocessing
 import sqlite3
 import threading
 from collections.abc import Callable
@@ -17,6 +18,8 @@ logger = logging.getLogger(__name__)
 
 # One load at a time: each replaces every timetable table and needs ~25 MB.
 LOAD_LOCK = threading.Lock()
+
+SPAWN = multiprocessing.get_context("spawn")
 
 FEED_URLS = {
     "GTFS_Dublin_Bus.zip": "https://www.transportforireland.ie/transitData/Data/GTFS_Dublin_Bus.zip",
@@ -68,6 +71,20 @@ def load_new_stops(conn: sqlite3.Connection, gtfs_dir: Path) -> dict[str, int] |
             return None
         feeds = [gtfs_dir / name for name in FEED_URLS]
         return load_feeds(conn, feeds, stop_ids)
+
+
+def run_apart(job: Callable[[], None]) -> None:
+    """Run a timetable job in a process of its own and wait for it to end.
+
+    Python keeps memory it has used, so a load inside the server would leave it
+    about 20 MB bigger every time. A child process gives all of it back.
+    """
+    with LOAD_LOCK:
+        child = SPAWN.Process(target=job)
+        child.start()
+        child.join()
+    if child.exitcode != 0:
+        logger.error("%s stopped with exit code %s", job.__name__, child.exitcode)
 
 
 def seconds_until(at: time, now: datetime) -> float:

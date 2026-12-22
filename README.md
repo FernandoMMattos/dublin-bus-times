@@ -115,9 +115,19 @@ uv run pytest     # in backend/
 npx vitest run    # in frontend/
 ```
 
+## Inviting people
+
+There's no sign-up page: people join by invite. To invite someone to the deployed app, run this in the repo root, next to `fly.toml`:
+
+```sh
+fly ssh console -C "python -m app.cli invite anna"
+```
+
+`anna` becomes their user ID. The link works once, within 7 days, and whoever opens it first gets the account, so send each person their own link privately, never in a group chat. If it expires, or they need a passkey on a new phone, run the same command again: their trips stay. On the Account tab they set their name, make their Shortcut key and turn on notifications, and they can delete their account there too.
+
 ## What's next
 
-- Accounts, so coworkers can use it with their own stops and shifts
+- A preview of the next alarm on the Week tab, so a wrong stop shows up before the alarm does
 
 ## Data
 

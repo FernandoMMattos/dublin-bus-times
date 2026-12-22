@@ -3,6 +3,7 @@ primary_region = "lhr"
 
 [env]
   APP_ORIGIN = "https://bus-alarm-7k2q.fly.dev"
+  MALLOC_aRENA_MAX = "2"
 
 [mounts]
   source = "data"
@@ -23,4 +24,4 @@ primary_region = "lhr"
 
 [[vm]]
   size = "shared-cpu-1x"
-  memory = "256mb"
+  memory = "512mb"

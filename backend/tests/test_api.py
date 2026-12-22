@@ -162,7 +162,7 @@ def boarding_at(stop_id: str) -> dict:
 def timetable_loads(monkeypatch):
     """Records background loads instead of running them."""
     loads = []
-    monkeypatch.setattr(main, "load_new_timetables", lambda: loads.append("load"))
+    monkeypatch.setattr(main, "run_apart", lambda job: loads.append(job.__name__))
     return loads
 
 
@@ -177,7 +177,7 @@ def test_profile_with_an_unknown_stop_is_rejected(client, loaded, timetable_load
 
 def test_saving_a_new_stop_loads_its_timetable(client, loaded, timetable_loads):
     assert client.put("/profile", json=boarding_at("ELSEWHERE")).status_code == 200
-    assert timetable_loads == ["load"]
+    assert timetable_loads == ["load_new_timetables"]
 
 
 def test_saving_loaded_stops_loads_nothing(client, loaded, timetable_loads):

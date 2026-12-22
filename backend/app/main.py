@@ -23,7 +23,13 @@ from app.notify import send, shortcut_link, topic_for
 from app.ntfy_routes import router as ntfy_router
 from app.planner import Plan, alarm_time, plan
 from app.profiles import DUBLIN, Profile, Shift, get_profile, save_profile
-from app.refresh import REFRESH_AT, load_new_stops, refresh_feeds, refresh_nightly
+from app.refresh import (
+    REFRESH_AT,
+    load_new_stops,
+    refresh_feeds,
+    refresh_nightly,
+    run_apart,
+)
 from app.schedule import DayPlan, get_days, save_days
 from app.watch import Watch, check_watches, rings_at, save_watch, watch_forever
 
@@ -119,7 +125,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     if GTFS_DIR:
         threading.Thread(
             target=refresh_nightly,
-            args=(stop, refresh_timetables),
+            args=(stop, lambda: run_apart(refresh_timetables)),
             name="gtfs-refresh",
             daemon=True,
         ).start()
@@ -227,7 +233,7 @@ def put_profile(
         )
     save_profile(db, user, profile)
     if unloaded_stops(db, stop_ids):
-        background.add_task(load_new_timetables)
+        background.add_task(run_apart, load_new_timetables)
     return profile
 
 

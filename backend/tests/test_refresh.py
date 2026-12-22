@@ -1,5 +1,7 @@
+import os
 import zipfile
 from datetime import datetime
+from functools import partial
 
 import httpx
 import pytest
@@ -13,6 +15,7 @@ from app.refresh import (
     load_new_stops,
     refresh_feeds,
     refresh_nightly,
+    run_apart,
     seconds_until,
 )
 
@@ -139,6 +142,55 @@ def test_every_load_holds_the_lock(conn, feed, gtfs_dir, monkeypatch):
     load_new_stops(conn, gtfs_dir)
 
     assert held == [True, True]
+
+
+# Jobs for run_apart. The child process imports this file to find them, so
+# they have to be plain functions here, not lambdas or functions inside a test.
+def write_pid(path):
+    path.write_text(str(os.getpid()))
+
+
+def crash():
+    raise RuntimeError("the load broke")
+
+
+def test_a_job_runs_in_a_process_of_its_own(tmp_path):
+    pid_file = tmp_path / "pid"
+
+    run_apart(partial(write_pid, pid_file))
+
+    assert int(pid_file.read_text()) != os.getpid()
+
+
+def test_a_job_that_fails_is_logged(caplog):
+    run_apart(crash)
+
+    assert "crash stopped with exit code 1" in caplog.text
+
+
+def test_a_job_holds_the_lock_while_it_runs(monkeypatch):
+    held = []
+
+    class Child:
+        """Stands in for the child process, to look at the lock while it runs."""
+
+        exitcode = 0
+
+        def __init__(self, target):
+            pass
+
+        def start(self):
+            held.append(LOAD_LOCK.locked())
+
+        def join(self):
+            pass
+
+    monkeypatch.setattr(refresh.SPAWN, "Process", Child)
+
+    run_apart(crash)
+
+    assert held == [True]
+    assert not LOAD_LOCK.locked()
 
 
 HOUR = 3600
