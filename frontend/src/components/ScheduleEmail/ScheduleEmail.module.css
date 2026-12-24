@@ -1,0 +1,70 @@
+.card {
+  margin-bottom: 24px;
+  padding: 16px;
+}
+
+.make {
+  margin-top: 16px;
+}
+
+.note {
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.small {
+  display: block;
+  margin: 8px 0;
+  font-size: 15px;
+}
+
+.small:disabled,
+.replace:disabled {
+  color: var(--secondary);
+  cursor: default;
+}
+
+.box {
+  display: block;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--fill);
+  font:
+    15px/1.4 ui-monospace,
+    Menlo,
+    monospace;
+  word-break: break-all;
+  user-select: all;
+}
+
+.warning {
+  margin: 0 0 16px;
+  color: var(--orange);
+  font-size: 15px;
+}
+
+.steps {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  font-size: 15px;
+}
+
+.steps li + li {
+  margin-top: 16px;
+}
+
+.steps .box {
+  margin-bottom: 8px;
+}
+
+.status {
+  margin: 0;
+  font-size: 15px;
+}
+
+.replace {
+  display: block;
+  margin: 12px auto 0;
+  font-size: 15px;
+}

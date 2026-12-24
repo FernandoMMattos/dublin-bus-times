@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest"
-import { dayName, servicesLabel, shortTime, stopLabel } from "./format"
+import {
+  dayName,
+  lastEmailLabel,
+  servicesLabel,
+  shortTime,
+  stopLabel,
+} from "./format"
 
 const STOP = { id: "X1", code: "1234", name: "Main Street", serves: [] }
 
@@ -44,5 +50,44 @@ describe("servicesLabel", () => {
 
   test("is empty for a stop with no routes", () => {
     expect(servicesLabel([])).toBe("")
+  })
+})
+
+describe("lastEmailLabel", () => {
+  // 10:14 in Dublin: Irish time is UTC in winter.
+  const SATURDAY = "2026-12-26T10:14:00Z"
+
+  test("says when nothing has come yet", () => {
+    expect(lastEmailLabel(null, null)).toBe("No schedule email yet.")
+  })
+
+  test("says when it came and how many days changed", () => {
+    expect(lastEmailLabel(SATURDAY, 2)).toBe(
+      "Last email Sat 26 Dec at 10:14: 2 days changed.",
+    )
+  })
+
+  test("says one day, not one days", () => {
+    expect(lastEmailLabel(SATURDAY, 1)).toBe(
+      "Last email Sat 26 Dec at 10:14: 1 day changed.",
+    )
+  })
+
+  test("says when nothing changed", () => {
+    expect(lastEmailLabel(SATURDAY, 0)).toBe(
+      "Last email Sat 26 Dec at 10:14: nothing changed.",
+    )
+  })
+
+  test("shows Irish summer time", () => {
+    expect(lastEmailLabel("2026-07-04T09:00:00Z", 0)).toBe(
+      "Last email Sat 4 Jul at 10:00: nothing changed.",
+    )
+  })
+
+  test("says when it couldn't be read", () => {
+    expect(lastEmailLabel(SATURDAY, null)).toBe(
+      "Last email Sat 26 Dec at 10:14 couldn't be read. Set your week by hand.",
+    )
   })
 })
