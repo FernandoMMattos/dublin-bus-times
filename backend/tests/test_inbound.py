@@ -3,7 +3,8 @@ from datetime import date
 import pytest
 
 from app import inbound_routes
-from app.inbound import gmail_code_in, new_email_key, user_for_address
+from app.auth import create_user
+from app.inbound import address_with, gmail_code_in, new_email_key, user_for_address
 from app.notify import NotifyError, new_topic
 from app.schedule import DayPlan, get_days
 
@@ -235,3 +236,94 @@ def test_the_logs_never_have_the_emails_text(cloudmailin, my_address, caplog):
     assert "me's schedule email changed 2 days" in caplog.text
     assert "Alex" not in caplog.text
     assert "alex@" not in caplog.text
+
+
+# The Account tab
+
+BASE = "base@cloudmailin.net"
+GMAIL = "Gmail Team <forwarding-noreply@google.com>"
+
+
+@pytest.fixture
+def base_address(monkeypatch):
+    monkeypatch.setattr(inbound_routes, "INBOUND_ADDRESS", BASE)
+
+
+def test_the_key_goes_after_a_plus():
+    assert address_with(BASE, "00ff") == "base+00ff@cloudmailin.net"
+
+
+def test_no_address_yet(client):
+    response = client.get("/inbound/address")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "has_address": False,
+        "gmail_code": None,
+        "last_email_at": None,
+        "days_changed": None,
+    }
+
+
+def test_make_an_address(client, conn, base_address):
+    address = client.post("/inbound/address").json()["address"]
+
+    assert address.startswith("base+")
+    assert address.endswith("@cloudmailin.net")
+    assert user_for_address(conn, address) == "me"
+    assert client.get("/inbound/address").json()["has_address"] is True
+
+
+def test_a_new_address_turns_the_old_one_off(client, conn, base_address):
+    old = client.post("/inbound/address").json()["address"]
+
+    new = client.post("/inbound/address").json()["address"]
+
+    assert user_for_address(conn, old) is None
+    assert user_for_address(conn, new) == "me"
+
+
+def test_no_address_without_the_base(client, conn):
+    response = client.post("/inbound/address")
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == inbound_routes.NOT_SET_UP
+    assert client.get("/inbound/address").json()["has_address"] is False
+
+
+def test_the_status_shows_what_came(client, cloudmailin, base_address):
+    address = client.post("/inbound/address").json()["address"]
+    post(cloudmailin, address, sender=GMAIL, subject=GMAIL_SUBJECT)
+    post(cloudmailin, address)
+
+    status = client.get("/inbound/address").json()
+
+    assert status["has_address"] is True
+    assert status["gmail_code"] == "123456789"
+    assert status["last_email_at"].endswith("Z")
+    assert status["days_changed"] == 2
+
+
+def test_users_cannot_see_each_others_status(
+    client, sign_in, cloudmailin, conn, base_address
+):
+    address = client.post("/inbound/address").json()["address"]
+    post(cloudmailin, address, sender=GMAIL, subject=GMAIL_SUBJECT)
+    create_user(conn, "friend")
+
+    status = sign_in("friend").get("/inbound/address").json()
+
+    assert status["has_address"] is False
+    assert status["gmail_code"] is None
+
+
+def test_addresses_need_signing_in(anon_client, base_address):
+    assert anon_client.get("/inbound/address").status_code == 401
+    assert anon_client.post("/inbound/address").status_code == 401
+
+
+def test_the_logs_never_have_the_address(client, caplog, base_address):
+    address = client.post("/inbound/address").json()["address"]
+
+    assert "me made a new schedule email address" in caplog.text
+    assert address.split("@")[0] not in caplog.text
