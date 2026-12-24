@@ -20,6 +20,7 @@ DB_PATH = os.environ.get("DB_PATH", "bus_alarm.db")
 
 def init_db(conn: sqlite3.Connection) -> None:
     conn.execute(schedule.SCHEMA)
+    conn.execute(schedule.EMAIL_SCHEMA)
     conn.execute(auth.SCHEMA)
     conn.execute(sessions.SCHEMA)
     conn.execute(invites.SCHEMA)

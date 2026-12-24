@@ -30,7 +30,7 @@ from app.refresh import (
     refresh_nightly,
     run_apart,
 )
-from app.schedule import DayPlan, get_days, save_days
+from app.schedule import DayPlan, get_days, get_email_days, plan_for, save_days
 from app.watch import Watch, check_watches, rings_at, save_watch, watch_forever
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -76,13 +76,22 @@ def load_new_timetables() -> None:
         logger.info("timetables loaded for new stops: %s", counts)
 
 
+def shift_start(
+    conn: sqlite3.Connection, user_id: str, profile: Profile, slot: Shift, day: date
+) -> datetime:
+    emailed = get_email_days(conn, user_id, day, day).get(day)
+    if emailed is not None and plan_for(emailed) == DayPlan(slot):
+        return datetime.combine(day, emailed, tzinfo=DUBLIN)
+    return profile.shifts[slot].start_on(day)
+
+
 def replan(conn: sqlite3.Connection, watch: Watch) -> Plan | None:
     profile = get_profile(conn, watch.user_id)
     if profile is None:
         raise LookupError(f"no profile for {watch.user_id}")
     live = get_live()
     trips = live.trips() if live is not None else None
-    start = profile.shifts[watch.slot].start_on(watch.day)
+    start = shift_start(conn, watch.user_id, profile, watch.slot, watch.day)
     return plan(conn, profile.journeys, start, trips)
 
 
@@ -279,7 +288,7 @@ def get_plan(
         )
 
     # An alarm for a time that's gone would ring tomorrow instead.
-    start = profile.shifts[slot].start_on(day)
+    start = shift_start(db, user, profile, slot, day)
     if start <= now:
         return PlanResponse(
             day=day, slot=slot, message=f"Your {slot} shift started at {start:%H:%M}"

@@ -1,5 +1,5 @@
 import sqlite3
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 
 import pytest
 
@@ -16,7 +16,7 @@ from app.invites import create_invite
 from app.names import save_name
 from app.notify import new_topic
 from app.profiles import Shift
-from app.schedule import DayPlan, save_days
+from app.schedule import DayPlan, save_days, save_email_days
 from app.sessions import create_session
 from app.watch import Watch, save_watch
 
@@ -92,6 +92,7 @@ def save_everything(conn, user_id):
     create_session(conn, user_id, now)
     create_invite(conn, user_id, now)
     save_days(conn, user_id, {MONDAY: DayPlan.MORNING})
+    save_email_days(conn, user_id, {MONDAY: time(7)})
     save_watch(conn, Watch(user_id, MONDAY, Shift.MORNING, now))
     new_topic(conn, user_id)
     save_name(conn, user_id, user_id.title())

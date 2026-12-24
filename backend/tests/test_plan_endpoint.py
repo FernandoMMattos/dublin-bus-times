@@ -9,6 +9,7 @@ from app.live import LiveFeed
 from app.main import ALARM_SHORTCUT, alert, app, get_live, get_now, replan
 from app.notify import new_topic
 from app.profiles import DUBLIN, Journey, Profile, Shift, ShiftTimes, save_profile
+from app.schedule import save_email_days
 from app.watch import Watch, load_watches
 
 PROFILE = Profile(
@@ -121,6 +122,25 @@ def test_no_alarm_once_the_shift_has_started(planner):
 
     assert body["leave_at"] is None
     assert body["message"] == "Your morning shift started at 07:00"
+
+
+def test_the_emails_start_time_is_used(planner, conn):
+    save_email_days(conn, "me", {date(2026, 12, 14): time(11)})
+    it_is(12, 30)
+
+    body = planner.get("/plan").json()
+
+    assert body["message"] == "Your morning shift started at 11:00"
+
+
+def test_a_day_changed_by_hand_uses_the_usual_time(planner, conn):
+    save_email_days(conn, "me", {date(2026, 12, 14): time(11)})
+    planner.put("/schedule", json={"days": {MONDAY: "evening"}})
+    it_is(15)
+
+    body = planner.get("/plan").json()
+
+    assert body["message"] == "Your evening shift started at 14:00"
 
 
 @pytest.mark.parametrize("minute", [25, 26])
@@ -251,6 +271,18 @@ def test_replan_uses_the_saved_profile(loaded, monkeypatch):
     best = replan(loaded, MORNING_ALARM)
 
     assert f"{best.leave_at:%H:%M}" == "06:25"
+
+
+def test_replan_uses_the_emails_start_time(loaded, monkeypatch):
+    monkeypatch.setattr("app.main.get_live", lambda: None)
+    save_profile(loaded, "me", PROFILE)
+    # The only bus that morning gets you to work at 06:55: in time for 07:00,
+    # the usual start, but not for 06:50.
+    save_email_days(loaded, "me", {date(2026, 12, 14): time(6, 50)})
+
+    best = replan(loaded, MORNING_ALARM)
+
+    assert best is None
 
 
 def test_replan_without_a_profile_fails_loudly(conn):
