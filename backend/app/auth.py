@@ -63,6 +63,7 @@ USER_TABLES = (
     "profiles",
     "schedule",
     "email_days",
+    "email_keys",
     "watches",
 )
 

@@ -18,6 +18,7 @@ from app.db import DB_PATH, init_db
 from app.deps import Db, ShortcutUser, User, current_user
 from app.frontend import frontend_router
 from app.gtfs import Stop, get_stop, search_stops, unknown_stops, unloaded_stops
+from app.inbound_routes import router as inbound_router
 from app.live import LiveFeed, fetch_trip_updates
 from app.notify import send, shortcut_link, topic_for
 from app.ntfy_routes import router as ntfy_router
@@ -154,6 +155,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 app = FastAPI(title="Dublin Bus Alarm", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(ntfy_router)
+app.include_router(inbound_router)
 
 
 @cache

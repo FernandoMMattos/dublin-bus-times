@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from app import (
     auth,
     gtfs,
+    inbound,
     invites,
     names,
     notify,
@@ -30,6 +31,7 @@ def init_db(conn: sqlite3.Connection) -> None:
     conn.execute(watch.SCHEMA)
     conn.execute(notify.SCHEMA)
     conn.execute(names.SCHEMA)
+    conn.execute(inbound.SCHEMA)
     for statement in gtfs.SCHEMA:
         conn.execute(statement)
 
