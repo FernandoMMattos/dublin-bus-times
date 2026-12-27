@@ -14,6 +14,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel
 
 from app.auth_routes import router as auth_router
+from app.checkins import check_in, check_runs
 from app.db import DB_PATH, init_db
 from app.deps import Db, ShortcutUser, User, current_user
 from app.frontend import frontend_router
@@ -96,17 +97,29 @@ def replan(conn: sqlite3.Connection, watch: Watch) -> Plan | None:
     return plan(conn, profile.journeys, start, trips)
 
 
+def plan_today(conn: sqlite3.Connection, user_id: str, now: datetime) -> Plan | None:
+    """Today's plan from the timetable alone. It's worked out every minute
+    until the phone asks, so it doesn't fetch the live feed each time."""
+    profile = get_profile(conn, user_id)
+    day = now.date()
+    working = get_days(conn, user_id, day, day).get(day, DayPlan.OFF)
+    if profile is None or working == DayPlan.OFF:
+        return None
+    start = shift_start(conn, user_id, profile, Shift(working), day)
+    return plan(conn, profile.journeys, start)
+
+
 def alert(
     conn: sqlite3.Connection,
     client: httpx.Client,
-    watch: Watch,
+    user_id: str,
     title: str,
     message: str,
     click: str | None,
 ) -> None:
-    topic = topic_for(conn, watch.user_id)
+    topic = topic_for(conn, user_id)
     if topic is None:
-        logger.info("%s has no ntfy topic, so a warning wasn't sent", watch.user_id)
+        logger.info("%s has no ntfy topic, so a warning wasn't sent", user_id)
         return
     send(client, topic, title, message, click)
 
@@ -115,15 +128,24 @@ def check_alarms() -> None:
     conn = sqlite3.connect(DB_PATH)
     try:
         init_db(conn)
+        now = datetime.now(DUBLIN)
         with httpx.Client(timeout=10) as client:
             check_watches(
                 conn,
-                datetime.now(DUBLIN),
+                now,
                 replan=lambda watch: replan(conn, watch),
                 notify=lambda watch, title, message, click: alert(
-                    conn, client, watch, title, message, click
+                    conn, client, watch.user_id, title, message, click
                 ),
                 shortcut=lambda watch: ALARM_SHORTCUT,
+            )
+            check_runs(
+                conn,
+                now,
+                plan_today=lambda user_id: plan_today(conn, user_id, now),
+                notify=lambda user_id, title, message: alert(
+                    conn, client, user_id, title, message, ALARM_SHORTCUT
+                ),
             )
     finally:
         conn.close()
@@ -147,7 +169,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         name="alarm-watch",
         daemon=True,
     ).start()
-    logger.info("watching alarms for changes")
+    logger.info("watching alarms and checking that phones ask for their plans")
     yield
     stop.set()
 
@@ -292,6 +314,8 @@ def get_plan(
     """When to leave for work. Without a slot it plans the shift in your week
     for that day, so one Shortcut can run for both shifts."""
     profile = profile_or_404(db, user)
+    # The phone asked, so its automation ran today.
+    check_in(db, user, now.date())
     day = day or now.date()
     working = get_days(db, user, day, day).get(day, DayPlan.OFF)
     # Only the automation leaves out the slot. A quiet answer still sets the

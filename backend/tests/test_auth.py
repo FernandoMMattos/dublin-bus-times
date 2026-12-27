@@ -12,6 +12,7 @@ from app.auth import (
     user_exists,
     user_for_token,
 )
+from app.checkins import check_in
 from app.inbound import new_email_key
 from app.invites import create_invite
 from app.names import save_name
@@ -96,6 +97,7 @@ def save_everything(conn, user_id):
     save_email_days(conn, user_id, {MONDAY: time(7)})
     new_email_key(conn, user_id)
     save_watch(conn, Watch(user_id, MONDAY, Shift.MORNING, now))
+    check_in(conn, user_id, MONDAY)
     new_topic(conn, user_id)
     save_name(conn, user_id, user_id.title())
     with conn:

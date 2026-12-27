@@ -1,15 +1,24 @@
-from dataclasses import replace
 from datetime import date, datetime, time
 
 import httpx
 import pytest
 from google.transit.gtfs_realtime_pb2 import FeedMessage, TripDescriptor
 
+from app.checkins import Checkin, load_checkins
 from app.live import LiveFeed
-from app.main import ALARM_SHORTCUT, alert, app, get_live, get_now, replan, speaks
+from app.main import (
+    ALARM_SHORTCUT,
+    alert,
+    app,
+    get_live,
+    get_now,
+    plan_today,
+    replan,
+    speaks,
+)
 from app.notify import new_topic
 from app.profiles import DUBLIN, Journey, Profile, Shift, ShiftTimes, save_profile
-from app.schedule import DayPlan, save_email_days
+from app.schedule import DayPlan, save_days, save_email_days
 from app.watch import Watch, load_watches
 
 PROFILE = Profile(
@@ -363,8 +372,8 @@ def test_tapping_a_warning_runs_the_shared_shortcut():
     assert ALARM_SHORTCUT == "shortcuts://run-shortcut?name=Bus%20alarm"
 
 
-def alert_urls(conn, watch: Watch) -> list[str]:
-    """Send a warning about this alarm and return where each one went."""
+def alert_urls(conn, user_id: str) -> list[str]:
+    """Send this person a warning and return where each one went."""
     urls = []
 
     def ntfy(request: httpx.Request) -> httpx.Response:
@@ -372,17 +381,56 @@ def alert_urls(conn, watch: Watch) -> list[str]:
         return httpx.Response(200)
 
     with httpx.Client(transport=httpx.MockTransport(ntfy)) as client:
-        alert(conn, client, watch, "Leave now", "Take the 39A", None)
+        alert(conn, client, user_id, "Leave now", "Take the 39A", None)
     return urls
 
 
 def test_alert_goes_to_the_owners_topic(conn):
     new_topic(conn, "me")
     theirs = new_topic(conn, "friend")
-    friends_alarm = replace(MORNING_ALARM, user_id="friend")
 
-    assert alert_urls(conn, friends_alarm) == [f"https://ntfy.sh/{theirs}"]
+    assert alert_urls(conn, "friend") == [f"https://ntfy.sh/{theirs}"]
 
 
 def test_alert_without_a_topic_sends_nothing(conn):
-    assert alert_urls(conn, MORNING_ALARM) == []
+    assert alert_urls(conn, "me") == []
+
+
+# Checking that the phone's automation ran
+
+
+def test_asking_for_a_plan_checks_the_phone_in(planner, conn):
+    planner.get("/plan")
+
+    assert load_checkins(conn) == [Checkin("me", date(2026, 12, 14), None)]
+
+
+def test_a_failed_plan_doesnt_check_in(client, key, conn):
+    # No profile yet, so the Shortcut gets a 404 and sets no alarm.
+    client.headers["Authorization"] = f"Bearer {key}"
+
+    assert client.get("/plan").status_code == 404
+    assert load_checkins(conn) == []
+
+
+@pytest.mark.parametrize(
+    ("week", "leave"),
+    [
+        ({date(2026, 12, 14): DayPlan.MORNING}, "06:25"),
+        ({date(2026, 12, 14): DayPlan.OFF}, None),
+        ({}, None),
+    ],
+)
+def test_plan_today_follows_the_week(loaded, week, leave):
+    save_profile(loaded, "me", PROFILE)
+    save_days(loaded, "me", week)
+
+    best = plan_today(loaded, "me", datetime(2026, 12, 14, 5, 0, tzinfo=DUBLIN))
+
+    assert (f"{best.leave_at:%H:%M}" if best else None) == leave
+
+
+def test_plan_today_without_a_profile_is_none(loaded):
+    save_days(loaded, "me", {date(2026, 12, 14): DayPlan.MORNING})
+
+    assert plan_today(loaded, "me", datetime(2026, 12, 14, 5, tzinfo=DUBLIN)) is None
