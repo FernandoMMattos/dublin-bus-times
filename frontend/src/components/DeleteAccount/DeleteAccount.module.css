@@ -16,7 +16,7 @@
 
 .delete {
   margin-top: 16px;
-  background: var(--red);
+  background: var(--red-button);
 }
 
 .cancel {

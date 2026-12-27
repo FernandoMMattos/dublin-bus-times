@@ -1,17 +1,12 @@
-import { UnauthorizedError, request } from "../client/client"
+import { request } from "../client/client"
 
 export type Me = { user: string; name: string | null; owner: boolean }
 export type Invite = { user_id: string; link: string }
 
 type Challenge<Options> = { challenge_id: string; options: Options }
 
-export async function getMe(): Promise<Me | null> {
-  try {
-    return await request<Me>("/auth/me")
-  } catch (error) {
-    if (error instanceof UnauthorizedError) return null
-    throw error
-  }
+export function getMe(): Promise<Me | null> {
+  return request<Me | null>("/auth/session")
 }
 
 export function signOut(): Promise<void> {

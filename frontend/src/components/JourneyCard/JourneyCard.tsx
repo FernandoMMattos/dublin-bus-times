@@ -39,7 +39,7 @@ export default function JourneyCard({ journey, stops, onEdit }: Props) {
       </div>
       <p className={styles.stops}>
         {stopLabel(stops[journey.board])}
-        <span className={styles.arrow} aria-label="to">
+        <span className={styles.arrow} role="img" aria-label="to">
           →
         </span>
         {stopLabel(stops[journey.alight])}

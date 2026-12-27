@@ -4,15 +4,20 @@
   --bg: #f2f2f7;
   --card: #ffffff;
   --text: #000000;
-  --secondary: #8e8e93;
+  --secondary: #6c6c70;
   --separator: rgba(60, 60, 67, 0.29);
   --fill: rgba(118, 118, 128, 0.12);
   --thumb: #ffffff;
   --material: rgba(255, 255, 255, 0.8);
-  --blue: #007aff;
-  --orange: #ff9500;
-  --red: #ff3b30;
+  --blue: #0066cc;
+  --orange: #c93400;
+  --red: #d70015;
   --indigo: #5856d6;
+  /* White text needs a darker fill than coloured text needs in dark mode. */
+  --blue-button: #0066cc;
+  --red-button: #d70015;
+  /* A pale tint has no text in it, so it keeps Apple's brighter orange. */
+  --orange-tint: #ff9500;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -20,6 +25,7 @@
     --bg: #000000;
     --card: #1c1c1e;
     --text: #ffffff;
+    --secondary: #8e8e93;
     --separator: rgba(84, 84, 88, 0.65);
     --fill: rgba(118, 118, 128, 0.24);
     --thumb: #636366;
@@ -109,7 +115,7 @@ button {
   width: 100%;
   padding: 14px;
   border-radius: 12px;
-  background: var(--blue);
+  background: var(--blue-button);
   color: #ffffff;
   font-weight: 600;
   text-align: center;

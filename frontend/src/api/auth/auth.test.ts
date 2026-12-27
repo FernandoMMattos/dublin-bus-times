@@ -30,7 +30,7 @@ function phoneWithPasskeys() {
   })
 }
 
-function serverRepliesInTurn(...replies: [number, object][]) {
+function serverRepliesInTurn(...replies: [number, object | null][]) {
   const fetchMock = vi.fn()
   for (const [status, body] of replies) {
     fetchMock.mockResolvedValueOnce(
@@ -53,10 +53,11 @@ describe("getMe", () => {
   test("says who's signed in", async () => {
     serverRepliesInTurn([200, { user: "anna", name: null }])
     expect(await getMe()).toEqual({ user: "anna", name: null })
+    expect(sent(0).path).toBe("/auth/session")
   })
 
-  test("a 401 means nobody is", async () => {
-    serverRepliesInTurn([401, {}])
+  test("null means nobody is", async () => {
+    serverRepliesInTurn([200, null])
     expect(await getMe()).toBe(null)
   })
 })

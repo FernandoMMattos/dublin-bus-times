@@ -11,6 +11,7 @@ from typing import Annotated
 
 import httpx
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel
 
 from app import deps
@@ -234,7 +235,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         daemon=True,
     ).start()
     logger.info("watching alarms and checking that phones ask for their plans")
-    
+
     threading.Thread(
         target=beat_forever, args=(stop, heartbeat), name="heartbeat", daemon=True
     ).start()
@@ -243,6 +244,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
 
 app = FastAPI(title="Dublin Bus Alarm", lifespan=lifespan)
+app.add_middleware(GZipMiddleware)
 app.include_router(auth_router)
 app.include_router(ntfy_router)
 app.include_router(inbound_router)

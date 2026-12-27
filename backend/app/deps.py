@@ -20,12 +20,18 @@ session_cookie = APIKeyCookie(name=SESSION_COOKIE, auto_error=False)
 bearer = HTTPBearer(auto_error=False)
 
 
-def current_user(
+def signed_in_user(
     db: Db,
     session: Annotated[str | None, Depends(session_cookie)],
-) -> str:
+) -> str | None:
     """Who is using the web app, from the session cookie their passkey got."""
-    user_id = user_for_session(db, session, datetime.now(UTC)) if session else None
+    return user_for_session(db, session, datetime.now(UTC)) if session else None
+
+
+def current_user(
+    user_id: Annotated[str | None, Depends(signed_in_user)],
+) -> str:
+    """Like signed_in_user, but nobody signed in is an error."""
     if user_id is None:
         raise HTTPException(status_code=401, detail="not signed in")
     return user_id

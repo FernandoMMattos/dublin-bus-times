@@ -224,6 +224,30 @@ def test_an_invite_works_once(browser, invite):
     assert response.json() == {"detail": BAD_INVITE}
 
 
+def test_session_says_who_is_signed_in(client):
+    response = client.get("/auth/session")
+
+    assert response.status_code == 200
+    assert response.json() == {"user": "me", "name": None, "owner": False}
+
+
+def test_session_is_null_when_signed_out(anon_client):
+    response = anon_client.get("/auth/session")
+
+    assert response.status_code == 200
+    assert response.json() is None
+
+
+def test_session_is_null_for_an_unknown_session(anon_client):
+    anon_client.cookies.set(SESSION_COOKIE, "not-a-real-session")
+
+    assert anon_client.get("/auth/session").json() is None
+
+
+def test_the_shortcut_key_isnt_a_session(shortcut):
+    assert shortcut.get("/auth/session").json() is None
+
+
 def test_unknown_invite_is_refused(browser):
     response = browser.post("/auth/register/options", json={"invite": "nope"})
 

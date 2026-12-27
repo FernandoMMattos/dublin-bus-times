@@ -7,7 +7,15 @@ from pydantic import BaseModel, StringConstraints
 
 from app import passkeys
 from app.auth import create_user, delete_user, reset_token, user_exists
-from app.deps import SESSION_COOKIE, Db, Owner, User, is_owner, session_cookie
+from app.deps import (
+    SESSION_COOKIE,
+    Db,
+    Owner,
+    User,
+    is_owner,
+    session_cookie,
+    signed_in_user,
+)
 from app.invites import create_invite, invite_link, invited_user, use_invite
 from app.names import name_for, save_name
 from app.passkeys import PasskeyError
@@ -101,6 +109,15 @@ def invited(db: Db, invite: str) -> str:
 @router.get("/me")
 def read_me(db: Db, user: User) -> Me:
     return me(db, user)
+
+
+@router.get("/session")
+def read_session(
+    db: Db, user: Annotated[str | None, Depends(signed_in_user)]
+) -> Me | None:
+    """Who is signed in, or null. The app asks every time it opens, so being
+    signed out is a normal answer here, not a 401 error."""
+    return None if user is None else me(db, user)
 
 
 @router.put("/me/name")
