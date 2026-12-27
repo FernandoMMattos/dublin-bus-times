@@ -114,6 +114,9 @@ def test_import_profile_needs_an_existing_user(admin, capsys):
 def test_load_gtfs_loads_trips_for_the_saved_stops(admin, feed, capsys):
     conn = admin("import-profile", "me", str(EXAMPLE_PROFILE))
     profile = get_profile(conn, "me")
+
+    assert profile is not None
+
     bus = profile.journeys[0].model_copy(update={"board": "HOME", "alight": "WORK"})
     save_profile(conn, "me", profile.model_copy(update={"journeys": [bus]}))
 

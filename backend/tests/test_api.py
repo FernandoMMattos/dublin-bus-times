@@ -1,5 +1,6 @@
 import logging
 import sqlite3
+from typing import Any
 
 import pytest
 
@@ -111,7 +112,7 @@ def test_users_cannot_see_each_others_schedules(client, sign_in, conn):
     assert response.json() == {"days": {}}
 
 
-PROFILE = {
+PROFILE: dict[str, Any] = {
     "shifts": {"morning": {"default": "07:00"}, "evening": {"default": "14:00"}},
     "journeys": [
         {
@@ -220,6 +221,14 @@ def test_background_load_needs_a_timetable_folder(monkeypatch, caplog):
     main.load_new_timetables()
 
     assert "run load-gtfs" in caplog.text
+
+
+def test_nightly_refresh_needs_a_timetable_folder(monkeypatch, caplog):
+    monkeypatch.setattr(main, "GTFS_DIR", None)
+
+    main.refresh_timetables()
+
+    assert "GTFS_DIR is not set" in caplog.text
 
 
 # Telling the owner when the nightly refresh fails

@@ -26,7 +26,10 @@ class FakeFetch:
 
 
 def test_live_feed_returns_the_trips():
-    assert LiveFeed(FakeFetch()).trips()["T1"].delay_at(5) == 300
+    trips = LiveFeed(FakeFetch()).trips()
+
+    assert trips is not None
+    assert trips["T1"].delay_at(5) == 300
 
 
 def test_feed_is_fetched_at_most_once_a_minute():

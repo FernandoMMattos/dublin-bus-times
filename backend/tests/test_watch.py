@@ -1,3 +1,4 @@
+import threading
 from dataclasses import replace
 from datetime import date, datetime
 
@@ -169,13 +170,14 @@ def test_no_trip_warning_does_not_run_the_shortcut(conn):
     assert "Tap" not in message
 
 
-class StopAfter:
-    """Stands in for threading.Event: lets the loop run `rounds` times."""
+class StopAfter(threading.Event):
+    """A stop event whose wait lets the loop run `rounds` times."""
 
     def __init__(self, rounds: int) -> None:
+        super().__init__()
         self.rounds = rounds
 
-    def wait(self, timeout: float) -> bool:
+    def wait(self, timeout: float | None = None) -> bool:
         self.rounds -= 1
         return self.rounds < 0
 

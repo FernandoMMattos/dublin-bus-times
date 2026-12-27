@@ -61,6 +61,13 @@ def test_a_new_key_needs_signing_in(anon_client):
     assert anon_client.post("/auth/shortcut-key").status_code == 401
 
 
+def test_no_key_for_an_account_deleted_meanwhile(client, monkeypatch):
+    # The account can go between checking the session and saving the key.
+    monkeypatch.setattr("app.auth_routes.reset_token", lambda conn, user: None)
+
+    assert client.post("/auth/shortcut-key").status_code == 401
+
+
 def test_delete_my_account(client, shortcut, conn):
     client.put("/schedule", json={"days": {"2026-12-14": "morning"}})
     session = client.cookies[SESSION_COOKIE]

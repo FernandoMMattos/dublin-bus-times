@@ -349,6 +349,7 @@ def test_replan_uses_the_saved_profile(loaded, monkeypatch):
 
     best = replan(loaded, MORNING_ALARM)
 
+    assert best is not None
     assert f"{best.leave_at:%H:%M}" == "06:25"
 
 

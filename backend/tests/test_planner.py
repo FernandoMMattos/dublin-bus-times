@@ -32,18 +32,21 @@ def monday(hour, minute=0):
 def test_leave_in_time_for_the_last_trip_that_gets_ypu_there(loaded):
     result = plan(loaded, [journey()], start=monday(7))
 
+    assert result is not None
     assert result.departure.departs == monday(6, 30)
     assert result.leave_at == monday(6, 25)
 
 
 def test_arriving_exatcly_on_time_counts(loaded):
     result = plan(loaded, [journey()], start=monday(6, 55))
+    assert result is not None
     assert result.departure.arrives == monday(6, 52)
 
 
 def test_late_trips_from_the_day_before_count(loaded):
     result = plan(loaded, [journey()], start=monday(2))
 
+    assert result is not None
     assert result.departure.departs == monday(1, 10)
     assert result.leave_at == monday(1, 5)
 
@@ -59,7 +62,10 @@ def test_picks_the_journey_that_lets_you_leave_latest(loaded):
         journey("Near", to_stop=5),
     ]
 
-    assert plan(loaded, journeys, start=monday(7)).journey == "Near"
+    result = plan(loaded, journeys, start=monday(7))
+
+    assert result is not None
+    assert result.journey == "Near"
 
 
 def test_alarm_time_rounds_down_to_the_minute():
@@ -88,6 +94,7 @@ def test_a_late_bus_can_make_you_late(loaded):
 def test_a_late_bus_let_you_sleep_longer(loaded):
     result = plan(loaded, [journey()], start=monday(7), live=running((1, 2 * 60)))
 
+    assert result is not None
     assert result.leave_at == monday(6, 25)
     assert result.departure.arrives == monday(6, 54)
 
@@ -95,6 +102,7 @@ def test_a_late_bus_let_you_sleep_longer(loaded):
 def test_an_early_bus_means_leaving_earlier(loaded):
     result = plan(loaded, [journey()], start=monday(7), live=running((1, -2 * 60)))
 
+    assert result is not None
     assert result.leave_at == monday(6, 23)
     assert result.departure.arrives == monday(6, 52)
 
@@ -103,4 +111,5 @@ def test_journeys_without_live_data_use_the_timetable(loaded):
     live = {"T1": LiveTrip(cancelled=True, delays=())}
     result = plan(loaded, [journey(live=False)], start=monday(7), live=live)
 
+    assert result is not None
     assert result.leave_at == monday(6, 25)

@@ -59,6 +59,7 @@ def test_reset_gives_a_working_token(conn):
 
     new_token = reset_token(conn, "me")
 
+    assert new_token is not None
     assert user_for_token(conn, new_token) == "me"
 
 

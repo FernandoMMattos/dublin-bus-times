@@ -87,7 +87,8 @@ def run_apart(job: Callable[[], None]) -> bool:
         child.start()
         child.join()
     if child.exitcode != 0:
-        logger.error("%s stopped with exit code %s", job.__name__, child.exitcode)
+        name = getattr(job, "__name__", job)
+        logger.error("%s stopped with exit code %s", name, child.exitcode)
         return False
     return True
 

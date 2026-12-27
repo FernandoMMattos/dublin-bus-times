@@ -94,7 +94,7 @@ WEEKDAYS = [
 ]
 
 
-def parse_time(value: str) -> str:
+def parse_time(value: str) -> int:
     hours, minutes, seconds = (int(part) for part in value.strip().split(":"))
     return hours * 3600 + minutes * 60 + seconds
 

@@ -122,6 +122,8 @@ def delete_me(db: Db, user: User, response: Response) -> None:
 def new_shortcut_key(db: Db, user: User) -> ShortcutKey:
     """A new key for my alarm Shortcut. The old key stops working."""
     key = reset_token(db, user)
+    if key is None:
+        raise HTTPException(status_code=401, detail="not signed in")
     logger.info("%s made a new Shortcut key", user)
     return ShortcutKey(key=key)
 

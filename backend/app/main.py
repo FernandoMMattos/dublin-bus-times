@@ -49,6 +49,9 @@ FRONTEND_DIR = os.environ.get("FRONTEND_DIR")
 
 
 def refresh_timetables() -> None:
+    if not GTFS_DIR:
+        logger.warning("GTFS_DIR is not set, so there's nowhere to save timetables")
+        return
     conn = sqlite3.connect(DB_PATH)
     try:
         init_db(conn)

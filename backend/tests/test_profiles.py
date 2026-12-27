@@ -127,7 +127,7 @@ def test_profile_needs_times_for_every_shift():
 
 def test_walks_over_two_hours_are_rejected():
     with pytest.raises(ValidationError):
-        Journey(**{**JOURNEYS[0], "minutes_to_stop": 121})
+        Journey.model_validate({**JOURNEYS[0], "minutes_to_stop": 121})
 
 
 def test_at_most_ten_journeys(profile):
@@ -171,7 +171,7 @@ def test_someone_without_a_profile_gets_none(conn):
 
 
 def test_stops_come_from_every_profile(conn, profile):
-    gym = Journey(**{**JOURNEYS[0], "board": "GYM"})
+    gym = Journey.model_validate({**JOURNEYS[0], "board": "GYM"})
     save_profile(conn, "me", profile)
     save_profile(conn, "friend", profile.model_copy(update={"journeys": [gym]}))
 

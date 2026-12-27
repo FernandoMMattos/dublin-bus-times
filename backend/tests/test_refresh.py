@@ -1,4 +1,5 @@
 import os
+import threading
 import zipfile
 from datetime import datetime
 from functools import partial
@@ -213,14 +214,15 @@ def test_seconds_until(now, hours):
     assert seconds_until(REFRESH_AT, now) == hours * HOUR
 
 
-class StopAfter:
-    """Stands in for threading.Event: lets the loop run `rounds` times."""
+class StopAfter(threading.Event):
+    """A stop event whose wait lets the loop run `rounds` times."""
 
     def __init__(self, rounds: int) -> None:
+        super().__init__()
         self.rounds = rounds
-        self.waits: list[float] = []
+        self.waits: list[float | None] = []
 
-    def wait(self, timeout: float) -> bool:
+    def wait(self, timeout: float | None = None) -> bool:
         self.waits.append(timeout)
         self.rounds -= 1
         return self.rounds < 0

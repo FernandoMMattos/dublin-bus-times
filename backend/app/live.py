@@ -60,7 +60,7 @@ def read_feed(feed: FeedMessage) -> dict[str, LiveTrip]:
     return trips
 
 
-def _delay(stop: TripUpdate.StopTimeEvent) -> int | None:
+def _delay(stop: TripUpdate.StopTimeUpdate) -> int | None:
     for event in (stop.arrival, stop.departure):
         if event.HasField("delay"):
             return event.delay

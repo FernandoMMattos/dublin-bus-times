@@ -57,7 +57,7 @@ The planner compares every journey in my profile, allows for the walk at both en
 
 | Part     | Built with                                                                     |
 | -------- | ------------------------------------------------------------------------------ |
-| Backend  | Python 3.14, FastAPI, Pydantic, SQLite, uv, pytest, Ruff                       |
+| Backend  | Python 3.14, FastAPI, Pydantic, SQLite, uv, pytest, Ruff, ty                   |
 | Frontend | React 19, TypeScript, Vite, CSS Modules, Vitest, oxlint, Prettier              |
 | Hosting  | Multi-stage Docker build on Fly.io, deployed by GitHub Actions when tests pass |
 | Phone    | iOS Shortcuts automations                                                      |
@@ -116,6 +116,7 @@ You can also write your profile as a file: copy `profiles/example.yaml`, look up
 
 ```sh
 uv run pytest     # in backend/
+uv run ty check   # in backend/
 npx vitest run    # in frontend/
 ```
 
