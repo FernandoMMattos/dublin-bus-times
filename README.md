@@ -134,13 +134,6 @@ If you can't sign in yourself, the command line still works:
 fly ssh console -C "python -m app.cli invite anna"
 ```
 
-
-`anna` becomes their user ID. The link works once, within 7 days, and whoever opens it first gets the account, so send each person their own link privately, never in a group chat. If it expires, or they need a passkey on a new phone, run the same command again: their trips stay. On the Account tab they set their name, make their Shortcut key and turn on notifications, and they can delete their account there too.
-
-## What's next
-
-- A preview of the next alarm on the Week tab, so a wrong stop shows up before the alarm does
-
 ## Data
 
 Timetables and live data come from the [National Transport Authority](https://www.transportforireland.ie/transitData/PT_Data.html), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This project isn't affiliated with the NTA, Dublin Bus or Luas.
