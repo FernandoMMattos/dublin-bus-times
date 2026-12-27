@@ -202,6 +202,22 @@ class PlanResponse(BaseModel):
     message: str
     leave_at: time | None = None
     trip: Trip | None = None
+    # Set when the Shortcut shouldn't show the message. Only true or null:
+    # the Shortcut checks "has any value", and null has none.
+    quiet: bool | None = None
+
+
+# The alarm automation runs twice a day, at 05:30 and 12:30. Runs from noon
+# on are the afternoon run.
+AFTERNOON = time(12, 0)
+
+
+def speaks(working: DayPlan, now: datetime) -> bool:
+    """Whether this run of the automation shows a notification, so there's one
+    a day: the morning run speaks for mornings and days off, the afternoon run
+    for evenings."""
+    afternoon = now.time() >= AFTERNOON
+    return afternoon if working == DayPlan.EVENING else not afternoon
 
 
 @app.get("/health")
@@ -278,10 +294,16 @@ def get_plan(
     profile = profile_or_404(db, user)
     day = day or now.date()
     working = get_days(db, user, day, day).get(day, DayPlan.OFF)
+    # Only the automation leaves out the slot. A quiet answer still sets the
+    # alarm: the other run of the day is the one that tells you.
+    quiet = True if slot is None and not speaks(working, now) else None
     if slot is None:
         if working == DayPlan.OFF:
             return PlanResponse(
-                day=day, slot=None, message=f"No shift on {day:%a %d %b}"
+                day=day,
+                slot=None,
+                message=f"No shift on {day:%a %d %b}",
+                quiet=quiet,
             )
         slot = Shift(working)
     elif working != DayPlan(slot):
@@ -293,7 +315,10 @@ def get_plan(
     start = shift_start(db, user, profile, slot, day)
     if start <= now:
         return PlanResponse(
-            day=day, slot=slot, message=f"Your {slot} shift started at {start:%H:%M}"
+            day=day,
+            slot=slot,
+            message=f"Your {slot} shift started at {start:%H:%M}",
+            quiet=quiet,
         )
 
     trips = live.trips() if live is not None else None
@@ -304,6 +329,7 @@ def get_plan(
             day=day,
             slot=slot,
             message=f"No trip gets you to work by {start:%H:%M}{note}",
+            quiet=quiet,
         )
 
     trip = best.departure
@@ -316,6 +342,7 @@ def get_plan(
                 f"Too late for an alarm: you had to leave at {best.leave_at:%H:%M} "
                 f"for the {trip.route} at {trip.departs:%H:%M} ({best.journey})"
             ),
+            quiet=quiet,
         )
 
     if watch:
@@ -326,8 +353,8 @@ def get_plan(
         day=day,
         slot=slot,
         message=(
-            f"Leave at {best.leave_at:%H:%M} for the {trip.route} "
-            f"at {trip.departs:%H:%M} ({best.journey}){note}"
+            f"{slot.capitalize()} shift at {start:%H:%M}. Alarm at {alarm:%H:%M} "
+            f"for the {trip.route} at {trip.departs:%H:%M} ({best.journey}){note}"
         ),
         leave_at=alarm_time(best.leave_at),
         trip=Trip(
@@ -337,6 +364,7 @@ def get_plan(
             departs=trip.departs,
             arrives=trip.arrives,
         ),
+        quiet=quiet,
     )
 
 

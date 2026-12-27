@@ -27,7 +27,7 @@ On a day with a 14:00 shift, `GET /plan` works out which shift it is from my wee
 {
   "day": "2026-12-18",
   "slot": "evening",
-  "message": "Leave at 12:52 for the 16 at 13:00 (Bus)",
+  "message": "Evening shift at 14:00. Alarm at 12:52 for the 16 at 13:00 (Bus)",
   "leave_at": "12:52:00",
   "trip": {
     "journey": "Bus",
@@ -35,9 +35,12 @@ On a day with a 14:00 shift, `GET /plan` works out which shift it is from my wee
     "headsign": "Dublin Airport",
     "departs": "2026-12-18T13:00:15Z",
     "arrives": "2026-12-18T13:51:15Z"
-  }
+  },
+  "quiet": null
 }
 ```
+
+The Shortcut runs at 05:30 and 12:30 but only one run a day shows a notification: the other gets `"quiet": true` and sets the alarm silently.
 
 The planner compares every journey in my profile, allows for the walk at both ends, and picks the one that lets me leave latest.
 

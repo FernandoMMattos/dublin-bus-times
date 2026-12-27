@@ -6,10 +6,10 @@ import pytest
 from google.transit.gtfs_realtime_pb2 import FeedMessage, TripDescriptor
 
 from app.live import LiveFeed
-from app.main import ALARM_SHORTCUT, alert, app, get_live, get_now, replan
+from app.main import ALARM_SHORTCUT, alert, app, get_live, get_now, replan, speaks
 from app.notify import new_topic
 from app.profiles import DUBLIN, Journey, Profile, Shift, ShiftTimes, save_profile
-from app.schedule import save_email_days
+from app.schedule import DayPlan, save_email_days
 from app.watch import Watch, load_watches
 
 PROFILE = Profile(
@@ -59,7 +59,10 @@ def test_morning_shift_gets_and_alarm(planner):
     assert response.status_code == 200
     body = response.json()
     assert body["leave_at"] == "06:25:00"
-    assert body["message"] == "Leave at 06:25 for the 39A at 06:30 (Bus)"
+    assert (
+        body["message"]
+        == "Morning shift at 07:00. Alarm at 06:25 for the 39A at 06:30 (Bus)"
+    )
     assert body["trip"]["route"] == "39A"
 
 
@@ -232,9 +235,75 @@ def test_falls_back_to_the_timetable(planner, live):
 
     assert body["leave_at"] == "06:25:00"
     assert body["message"] == (
-        "Leave at 06:25 for the 39A at 06:30 (Bus)"
+        "Morning shift at 07:00. Alarm at 06:25 for the 39A at 06:30 (Bus)"
         " [timetable only: live data unavailable]"
     )
+
+
+# One notification a day: the automation runs at 05:30 and 12:30, and only
+# one of those runs speaks.
+
+
+@pytest.mark.parametrize(
+    ("working", "hour", "minute", "spoken"),
+    [
+        (DayPlan.MORNING, 5, 30, True),
+        (DayPlan.MORNING, 12, 30, False),
+        (DayPlan.OFF, 5, 30, True),
+        (DayPlan.OFF, 12, 30, False),
+        (DayPlan.EVENING, 5, 30, False),
+        (DayPlan.EVENING, 12, 30, True),
+        (DayPlan.OFF, 11, 59, True),
+        (DayPlan.OFF, 12, 0, False),
+    ],
+)
+def test_one_run_a_day_speaks(working, hour, minute, spoken):
+    now = datetime(2026, 12, 14, hour, minute, tzinfo=DUBLIN)
+
+    assert speaks(working, now) is spoken
+
+
+@pytest.mark.parametrize(
+    ("week", "hour", "quiet"),
+    [
+        ({MONDAY: "morning"}, 5, None),
+        ({MONDAY: "morning"}, 12, True),
+        ({MONDAY: "off"}, 5, None),
+        ({MONDAY: "off"}, 12, True),
+        ({}, 12, True),
+        ({MONDAY: "evening"}, 5, True),
+        ({MONDAY: "evening"}, 12, None),
+    ],
+)
+def test_the_automation_hears_one_message_a_day(planner, week, hour, quiet):
+    planner.put("/schedule", json={"days": week})
+    it_is(hour, 30)
+
+    body = planner.get("/plan").json()
+
+    assert body["quiet"] is quiet
+    assert body["message"]
+
+
+def test_a_quiet_answer_still_sets_the_alarm(planner, loaded):
+    # The test timetable only has morning trips, so this evening shift starts
+    # at 07:00. The 05:30 run sets its alarm without a notification.
+    shifts = {**PROFILE.shifts, Shift.EVENING: ShiftTimes(default=time(7))}
+    save_profile(loaded, "me", PROFILE.model_copy(update={"shifts": shifts}))
+    planner.put("/schedule", json={"days": {MONDAY: "evening"}})
+
+    body = planner.get("/plan").json()
+
+    assert body["quiet"] is True
+    assert body["leave_at"] == "06:25:00"
+
+
+def test_asking_for_a_slot_is_never_quiet(planner):
+    planner.put("/schedule", json={"days": {MONDAY: "evening"}})
+
+    body = get_plan(planner, "evening").json()
+
+    assert body["quiet"] is None
 
 
 def test_watch_remembers_the_alarm(planner, conn):
