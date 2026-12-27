@@ -7,7 +7,7 @@ Sets my iPhone alarm for the latest bus or Luas that still gets me to work on ti
 I work shifts, so the bus I need changes from day to day. I choose my shifts for the week in a small web app. Before each shift, my phone asks the server when to leave and sets an alarm for that minute, using timetables and live delays.
 
 <p align="center">
-  <img src="docs/screenshot.png" width="640" alt="The week planner in light and dark mode, with Morning, Evening or Off for each day">
+  <img src="docs/screenshot.png" width="640" alt="The Week tab in light and dark mode: Morning, Evening or Off for each day, with the alarm time and bus under each working day">
 </p>
 
 ## How it works

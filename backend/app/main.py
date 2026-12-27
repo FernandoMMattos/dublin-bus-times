@@ -82,6 +82,8 @@ def load_new_timetables() -> None:
 def shift_start(
     conn: sqlite3.Connection, user_id: str, profile: Profile, slot: Shift, day: date
 ) -> datetime:
+    """When this shift starts: the email's time if the email gave this day
+    this shift, or else the usual time from the profile."""
     emailed = get_email_days(conn, user_id, day, day).get(day)
     if emailed is not None and plan_for(emailed) == DayPlan(slot):
         return datetime.combine(day, emailed, tzinfo=DUBLIN)

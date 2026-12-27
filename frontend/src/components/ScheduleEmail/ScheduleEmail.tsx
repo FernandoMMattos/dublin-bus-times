@@ -21,6 +21,7 @@ export default function ScheduleEmail({ onUnauthorized, showToast }: Props) {
   const [load, setLoad] = useState<Load>("loading")
   const [attempt, setAttempt] = useState(0)
   const [status, setStatus] = useState<AddressStatus | null>(null)
+  // Only set right after making one: the server can't show it again.
   const [newAddress, setNewAddress] = useState("")
   const [busy, setBusy] = useState(false)
 
@@ -54,6 +55,7 @@ export default function ScheduleEmail({ onUnauthorized, showToast }: Props) {
     setBusy(true)
     try {
       setNewAddress(await makeAddress())
+      // A new address starts with nothing come to it yet.
       setStatus({
         has_address: true,
         gmail_code: null,
@@ -75,6 +77,8 @@ export default function ScheduleEmail({ onUnauthorized, showToast }: Props) {
     if (sure) makeNewAddress()
   }
 
+  // Gmail's code comes a few seconds after you add the address, so this
+  // asks again without the Loading... screen hiding the address.
   async function checkForCode() {
     setBusy(true)
     try {
@@ -157,6 +161,7 @@ export default function ScheduleEmail({ onUnauthorized, showToast }: Props) {
         </>
       )}
 
+      {/* The steps stay until the first schedule email comes. */}
       {status.last_email_at === null && (
         <ol className={styles.steps}>
           <li>

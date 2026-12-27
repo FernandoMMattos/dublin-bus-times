@@ -16,9 +16,11 @@ REFRESH_AT = time(3, 30)
 
 logger = logging.getLogger(__name__)
 
-# One load at a time: each replaces every timetable table and needs ~25 MB.
+# One load at a time: each replaces every timetable table.
 LOAD_LOCK = threading.Lock()
 
+# spawn starts a fresh Python, the same way on Linux and Windows. The other
+# way, fork, copies the running server, which isn't safe while it has threads.
 SPAWN = multiprocessing.get_context("spawn")
 
 FEED_URLS = {
