@@ -4,7 +4,7 @@ import sqlite3
 import threading
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from functools import cache
 from pathlib import Path
 from typing import Annotated
@@ -34,6 +34,7 @@ from app.refresh import (
     run_apart,
 )
 from app.schedule import DayPlan, get_days, get_email_days, plan_for, save_days
+from app.uptime import Outage, beat, beat_forever, last_outage, note_start
 from app.watch import Watch, check_watches, rings_at, save_watch, watch_forever
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -189,8 +190,33 @@ def check_alarms() -> None:
         conn.close()
 
 
+def note_restart() -> None:
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        init_db(conn)
+        outage = note_start(conn, datetime.now(UTC))
+    finally:
+        conn.close()
+    if outage is not None:
+        logger.warning(
+            "the server was down from %s to %s",
+            outage.started.isoformat(timespec="minutes"),
+            outage.ended.isoformat(timespec="minutes"),
+        )
+
+
+def heartbeat() -> None:
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        init_db(conn)
+        beat(conn, datetime.now(UTC))
+    finally:
+        conn.close()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    note_restart()
     stop = threading.Event()
     if GTFS_DIR:
         threading.Thread(
@@ -208,6 +234,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         daemon=True,
     ).start()
     logger.info("watching alarms and checking that phones ask for their plans")
+    
+    threading.Thread(
+        target=beat_forever, args=(stop, heartbeat), name="heartbeat", daemon=True
+    ).start()
     yield
     stop.set()
 
@@ -283,6 +313,16 @@ def speaks(working: DayPlan, now: datetime) -> bool:
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+class Status(BaseModel):
+    outage: Outage | None
+
+
+@app.get("/status")
+def read_status(db: Db, user: User, now: Now) -> Status:
+    """Whether the server was down lately, so the app can say so."""
+    return Status(outage=last_outage(db, now))
 
 
 @app.get("/now")

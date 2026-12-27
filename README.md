@@ -52,6 +52,7 @@ The planner compares every journey in my profile, allows for the walk at both en
 - **One small server.** FastAPI serves both the API and the built React app, so there's no CORS and only one thing to deploy. Only trips that use my stops are stored, which keeps the database small.
 - **Private by default.** The web app signs in with passkeys, so there's no password to steal, and the session cookie can't be read by scripts. The Shortcut's key can only ask when to leave, not read or change anything. Only hashes of tokens are stored, a Content Security Policy limits the page to its own scripts, and my real stops never enter the repo.
 - **It keeps watching after the alarm is set.** Every minute the server checks the plan again. If the bus is cancelled or I need to leave earlier, it sends a push notification through ntfy, and tapping it re-runs the Shortcut to move the alarm.
+- **It says when it was down.** While it runs, the server saves the time every minute. When it starts, a gap of 5 minutes or more means it was down, so for the next day the web app shows a banner with the times and explains that Shortcuts couldn't set alarms then. Deploys restart it in seconds, so they don't count.
 
 ## Tech
 
@@ -65,7 +66,7 @@ The planner compares every journey in my profile, allows for the walk at both en
 ```
 .github/      tests on every push and pull request, then deploys main to Fly.io
 backend/
-  app/        API, sign-in, trip planner, GTFS reader, live feed, nightly refresh, admin commands
+  app/        API, sign-in, trip planner, GTFS reader, live feed, nightly refresh, uptime, admin commands
   profiles/   example.yaml, a profile to copy and import
   tests/
 frontend/

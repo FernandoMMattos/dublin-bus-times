@@ -1,7 +1,8 @@
 import type { Preview } from "../../api/plans/plans"
 import type { Weekday } from "../../api/profile"
+import type { Outage } from "../../api/status/status"
 import type { Service, Stop } from "../../api/stops"
-import { shortDate } from "../dates/dates"
+import { addDays, isoDate, shortDate, weekdayName } from "../dates/dates"
 
 export function shortTime(time: string): string {
   return time.slice(0, 5)
@@ -49,4 +50,23 @@ export function previewLabel({ start, leave_at, trip }: Preview): string {
     return `No trip gets you to work by ${shortTime(start)}`
   const departs = clockTime(new Date(trip.departs))
   return `Alarm at ${shortTime(leave_at)} for the ${trip.route} at ${departs} (${trip.journey})`
+}
+
+function dayWord(moment: Date, today: Date): string {
+  if (isoDate(moment) === isoDate(today)) return "today"
+  if (isoDate(moment) === isoDate(addDays(today, -1))) return "yesterday"
+  return weekdayName(moment)
+}
+
+export function outageLabel({ started, ended }: Outage, now: Date): string {
+  const from = new Date(started)
+  const to = new Date(ended)
+  const fromDay = dayWord(from, now)
+  const toDay = dayWord(to, now)
+  // An outage shows for a day after it ends, so it ended today or yesterday.
+  const when =
+    fromDay === toDay
+      ? `${toDay} from ${clockTime(from)} to ${clockTime(to)}`
+      : `from ${fromDay} at ${clockTime(from)} to ${toDay} at ${clockTime(to)}`
+  return `The server was down ${when}. Shortcuts that ran then couldn't set your alarm, and no delay alerts were sent.`
 }

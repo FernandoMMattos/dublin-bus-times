@@ -14,6 +14,7 @@ from app import (
     profiles,
     schedule,
     sessions,
+    uptime,
     watch,
 )
 
@@ -34,6 +35,8 @@ def init_db(conn: sqlite3.Connection) -> None:
     conn.execute(names.SCHEMA)
     conn.execute(inbound.SCHEMA)
     conn.execute(checkins.SCHEMA)
+    for statement in uptime.SCHEMA:
+        conn.execute(statement)
     for statement in gtfs.SCHEMA:
         conn.execute(statement)
 

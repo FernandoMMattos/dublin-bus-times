@@ -9,6 +9,7 @@ import Toast from "./components/Toast/Toast"
 import { acceptInvite, signInWithPasskey, type Me } from "./api/auth/auth"
 import PasskeyCard from "./components/PasskeyCard/PasskeyCard"
 import AccountPage from "./components/AccountPage/AccountPage"
+import OutageBanner from "./components/OutageBanner/OutageBanner"
 
 const TITLES: Record<Page, string> = {
   week: "My week",
@@ -72,6 +73,7 @@ export default function App() {
         </>
       ) : session.status === "signedIn" ? (
         <>
+          <OutageBanner />
           <PageTabs current={page} />
           <div hidden={page !== "week"}>
             <WeekPlanner

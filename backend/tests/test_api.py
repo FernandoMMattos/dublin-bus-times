@@ -1,5 +1,6 @@
 import logging
 import sqlite3
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -8,6 +9,8 @@ from app import deps, main
 from app.auth import create_user
 from app.db import init_db
 from app.notify import NotifyError, new_topic
+from app.profiles import DUBLIN
+from app.uptime import beat, last_outage, note_start
 
 WEEK = {"start": "2026-12-14", "end": "2026-12-20"}
 
@@ -97,6 +100,7 @@ def test_writing_needs_a_token(anon_client, conn):
         ("GET", "/ntfy/topic"),
         ("POST", "/ntfy/topic"),
         ("POST", "/ntfy/test"),
+        ("GET", "/status"),
     ],
 )
 def test_the_shortcut_key_only_works_for_plans(shortcut, method, path):
@@ -358,3 +362,38 @@ def test_read_an_unknown_stop(client, loaded):
 
 def test_reading_a_stop_needs_a_token(anon_client):
     assert anon_client.get("/stops/HOME").status_code == 401
+
+
+def test_status_without_an_outage(client):
+    assert client.get("/status").json() == {"outage": None}
+
+
+def test_status_shows_a_recent_outage(client, conn):
+    beat(conn, datetime(2026, 12, 14, 5, 0, tzinfo=UTC))
+    note_start(conn, datetime(2026, 12, 14, 5, 40, tzinfo=UTC))
+    main.app.dependency_overrides[main.get_now] = lambda: datetime(
+        2026, 12, 14, 9, 0, tzinfo=DUBLIN
+    )
+
+    response = client.get("/status")
+
+    assert response.json() == {
+        "outage": {"started": "2026-12-14T05:00:00Z", "ended": "2026-12-14T05:40:00Z"}
+    }
+
+
+def test_a_restart_after_a_long_gap_is_saved_and_logged(server_db, caplog):
+    beat(server_db, datetime.now(UTC) - timedelta(hours=1))
+
+    main.note_restart()
+
+    assert last_outage(server_db, datetime.now(UTC)) is not None
+    assert "the server was down" in caplog.text
+
+
+def test_the_heartbeat_is_saved(server_db):
+    beat(server_db, datetime.now(UTC) - timedelta(hours=1))
+
+    main.heartbeat()
+
+    assert note_start(server_db, datetime.now(UTC)) is None

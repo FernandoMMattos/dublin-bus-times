@@ -1,0 +1,7 @@
+.banner {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--orange) 18%, var(--card));
+  font-size: 15px;
+}

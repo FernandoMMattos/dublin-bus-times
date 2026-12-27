@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest"
 import {
   dayName,
   lastEmailLabel,
+  outageLabel,
   previewLabel,
   servicesLabel,
   shortTime,
@@ -126,5 +127,68 @@ describe("previewLabel", () => {
   test("says when no trip gets you in", () => {
     const evening = { ...MONDAY, start: "14:00:00", leave_at: null, trip: null }
     expect(previewLabel(evening)).toBe("No trip gets you to work by 14:00")
+  })
+})
+
+describe("outageLabel", () => {
+  // Monday 09:00 in Dublin: Irish time is UTC in winter.
+  const NOW = new Date("2026-12-14T09:00:00Z")
+  const AFTER =
+    "Shortcuts that ran then couldn't set your alarm, and no delay alerts were sent."
+
+  test("says when it was down today", () => {
+    const outage = {
+      started: "2026-12-14T05:00:00Z",
+      ended: "2026-12-14T05:40:00Z",
+    }
+
+    expect(outageLabel(outage, NOW)).toBe(
+      `The server was down today from 05:00 to 05:40. ${AFTER}`,
+    )
+  })
+
+  test("says yesterday for yesterday", () => {
+    const outage = {
+      started: "2026-12-13T21:00:00Z",
+      ended: "2026-12-13T22:15:00Z",
+    }
+
+    expect(outageLabel(outage, NOW)).toBe(
+      `The server was down yesterday from 21:00 to 22:15. ${AFTER}`,
+    )
+  })
+
+  test("names both days when it went over midnight", () => {
+    const outage = {
+      started: "2026-12-13T23:50:00Z",
+      ended: "2026-12-14T00:30:00Z",
+    }
+
+    expect(outageLabel(outage, NOW)).toBe(
+      `The server was down from yesterday at 23:50 to today at 00:30. ${AFTER}`,
+    )
+  })
+
+  test("names the weekday when it started days ago", () => {
+    const outage = {
+      started: "2026-12-11T10:00:00Z",
+      ended: "2026-12-14T08:00:00Z",
+    }
+
+    expect(outageLabel(outage, NOW)).toBe(
+      `The server was down from Friday at 10:00 to today at 08:00. ${AFTER}`,
+    )
+  })
+
+  test("uses Irish summer time", () => {
+    const summer = new Date("2026-07-06T09:00:00Z")
+    const outage = {
+      started: "2026-07-06T04:00:00Z",
+      ended: "2026-07-06T04:30:00Z",
+    }
+
+    expect(outageLabel(outage, summer)).toBe(
+      `The server was down today from 05:00 to 05:30. ${AFTER}`,
+    )
   })
 })
