@@ -1,0 +1,64 @@
+.card {
+  margin-bottom: 24px;
+  padding: 16px;
+}
+
+.row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--text);
+  font: inherit;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--blue);
+}
+
+.make {
+  font-weight: 600;
+}
+
+.make:disabled {
+  color: var(--secondary);
+  cursor: default;
+}
+
+.hint {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+/* What was typed can't be a user ID. */
+.bad {
+  color: var(--red);
+}
+
+.link {
+  display: block;
+  margin: 16px 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--fill);
+  font:
+    15px/1.4 ui-monospace,
+    Menlo,
+    monospace;
+  word-break: break-all;
+  user-select: all;
+}
+
+.again {
+  display: block;
+  margin: 12px auto 0;
+  font-size: 15px;
+}

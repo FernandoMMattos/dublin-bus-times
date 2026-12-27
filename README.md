@@ -120,11 +120,20 @@ npx vitest run    # in frontend/
 
 ## Inviting people
 
-There's no sign-up page: people join by invite. To invite someone to the deployed app, run this in the repo root, next to `fly.toml`:
+There's no sign-up page: people join by invite. Whoever runs the server invites people from the Account tab. To make that you, set your user ID as a Fly secret, in the repo root next to `fly.toml`:
+
+```sh
+fly secrets set OWNER_ID=me
+```
+
+An **Invite someone** card then shows on your Account tab. Type a user ID for them, like `anna` (lowercase letters, numbers and dashes), and copy the link. It works once, within 7 days, and whoever opens it first gets the account, so send each person their own link privately, never in a group chat. If it expires, or they need a passkey on a new phone, make another for the same ID: the card asks first, and their trips stay. On the Account tab they set their name, make their Shortcut key and turn on notifications, and they can delete their account there too.
+
+If you can't sign in yourself, the command line still works:
 
 ```sh
 fly ssh console -C "python -m app.cli invite anna"
 ```
+
 
 `anna` becomes their user ID. The link works once, within 7 days, and whoever opens it first gets the account, so send each person their own link privately, never in a group chat. If it expires, or they need a passkey on a new phone, run the same command again: their trips stay. On the Account tab they set their name, make their Shortcut key and turn on notifications, and they can delete their account there too.
 

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest"
 import {
+  ConflictError,
   NotFoundError,
   UnauthorizedError,
   nullIfNotFound,
@@ -43,6 +44,13 @@ describe("request", () => {
   test("a 404 means there's nothing there", async () => {
     serverReplies(404, "{}")
     await expect(request("/profile")).rejects.toBeInstanceOf(NotFoundError)
+  })
+
+  test("a 409 means it clashes with what's saved", async () => {
+    serverReplies(409, '{"detail": "anna already has an account."}')
+    const failed = request("/auth/invites")
+    await expect(failed).rejects.toBeInstanceOf(ConflictError)
+    await expect(failed).rejects.toThrow("anna already has an account.")
   })
 
   test("other errors carry the server's message", async () => {

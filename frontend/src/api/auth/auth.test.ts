@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest"
 import {
   acceptInvite,
+  makeInvite,
   deleteAccount,
   getMe,
   makeShortcutKey,
@@ -170,6 +171,28 @@ describe("passkeyErrorMessage", () => {
     expect(passkeyErrorMessage(error)).toBe(
       "That passkey didn't work. Try again.",
     )
+  })
+})
+
+describe("makeInvite", () => {
+  const INVITE = { user_id: "anna", link: "https://example.net/#invite=abc" }
+
+  test("asks for a link for someone new", async () => {
+    serverRepliesInTurn([200, INVITE])
+
+    expect(await makeInvite("anna")).toEqual(INVITE)
+    expect(sent(0)).toEqual({
+      path: "/auth/invites",
+      body: { user_id: "anna", new_phone: false },
+    })
+    expect(vi.mocked(fetch).mock.calls[0][1]?.method).toBe("POST")
+  })
+
+  test("says when the link is for a new phone", async () => {
+    serverRepliesInTurn([200, INVITE])
+
+    await makeInvite("anna", true)
+    expect(sent(0).body).toEqual({ user_id: "anna", new_phone: true })
   })
 })
 

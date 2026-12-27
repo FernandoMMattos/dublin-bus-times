@@ -1,6 +1,7 @@
 import { UnauthorizedError, request } from "../client/client"
 
-export type Me = { user: string; name: string | null }
+export type Me = { user: string; name: string | null; owner: boolean }
+export type Invite = { user_id: string; link: string }
 
 type Challenge<Options> = { challenge_id: string; options: Options }
 
@@ -29,6 +30,13 @@ export function saveName(name: string): Promise<Me> {
   return request<Me>("/auth/me/name", {
     method: "PUT",
     body: JSON.stringify({ name }),
+  })
+}
+
+export function makeInvite(userId: string, newPhone = false): Promise<Invite> {
+  return request<Invite>("/auth/invites", {
+    method: "POST",
+    body: JSON.stringify({ user_id: userId, new_phone: newPhone }),
   })
 }
 

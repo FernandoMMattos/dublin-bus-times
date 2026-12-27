@@ -6,6 +6,7 @@ import Notifications from "../Notifications/Notifications"
 import ScheduleEmail from "../ScheduleEmail/ScheduleEmail"
 import YourName from "../YourName/YourName"
 import styles from "./AccountPage.module.css"
+import InviteCard from "../InviteCard/InviteCard"
 
 type Props = {
   me: Me
@@ -45,6 +46,13 @@ export default function AccountPage({
 
       <h2 className="section-title">Schedule email</h2>
       <ScheduleEmail onUnauthorized={onUnauthorized} showToast={showToast} />
+
+      {me.owner && (
+        <>
+          <h2 className="section-title">Invite someone</h2>
+          <InviteCard onUnauthorized={onUnauthorized} showToast={showToast} />
+        </>
+      )}
 
       <h2 className="section-title">Privacy</h2>
       <div className={`card ${styles.privacy}`}>
