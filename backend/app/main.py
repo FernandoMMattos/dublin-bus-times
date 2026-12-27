@@ -13,6 +13,7 @@ import httpx
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel
 
+from app import deps
 from app.auth_routes import router as auth_router
 from app.checkins import check_in, check_runs
 from app.db import DB_PATH, init_db
@@ -21,7 +22,7 @@ from app.frontend import frontend_router
 from app.gtfs import Stop, get_stop, search_stops, unknown_stops, unloaded_stops
 from app.inbound_routes import router as inbound_router
 from app.live import LiveFeed, fetch_trip_updates
-from app.notify import send, shortcut_link, topic_for
+from app.notify import NotifyError, send, shortcut_link, topic_for
 from app.ntfy_routes import router as ntfy_router
 from app.planner import Plan, alarm_time, plan
 from app.profiles import DUBLIN, Profile, Shift, get_profile, save_profile
@@ -124,6 +125,38 @@ def alert(
     send(client, topic, title, message, click)
 
 
+def tell_owner(title: str, message: str) -> None:
+    """Send whoever runs the server an alert about the server itself. It's
+    news for the morning, not an alarm, so it comes at the normal priority."""
+    owner = deps.OWNER_ID
+    if owner is None:
+        logger.warning("OWNER_ID is not set, so nobody was told: %s", title)
+        return
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        init_db(conn)
+        topic = topic_for(conn, owner)
+    finally:
+        conn.close()
+    if topic is None:
+        logger.warning("the owner has no ntfy topic, so nobody was told: %s", title)
+        return
+    try:
+        with httpx.Client(timeout=10) as client:
+            send(client, topic, title, message, priority="default")
+    except NotifyError as error:
+        logger.warning("couldn't tell the owner: %s", error)
+
+
+def refresh_or_tell_owner() -> None:
+    if not run_apart(refresh_timetables):
+        tell_owner(
+            "Timetable refresh failed",
+            "Last night's timetable download failed, so alarms still use the "
+            "old timetable. fly logs will say why.",
+        )
+
+
 def check_alarms() -> None:
     conn = sqlite3.connect(DB_PATH)
     try:
@@ -157,7 +190,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     if GTFS_DIR:
         threading.Thread(
             target=refresh_nightly,
-            args=(stop, lambda: run_apart(refresh_timetables)),
+            args=(stop, refresh_or_tell_owner),
             name="gtfs-refresh",
             daemon=True,
         ).start()

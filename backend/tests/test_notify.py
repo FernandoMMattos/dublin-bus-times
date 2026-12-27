@@ -39,6 +39,16 @@ def test_send_can_open_a_link_when_tapped():
     assert requests[0].headers["Click"] == "https://example.com"
 
 
+def test_send_is_high_priority_unless_told_otherwise():
+    requests = []
+    client = fake_ntfy(requests)
+
+    send(client, "bus-abc123", "Plan changed", "Leave at 06:30")
+    send(client, "bus-abc123", "Refresh failed", "Old timetable", priority="default")
+
+    assert [request.headers["Priority"] for request in requests] == ["high", "default"]
+
+
 # In a variable, like in the real code: a traceback shows the lines of code it
 # went through, so a topic typed into the call would show up in it.
 SECRET_TOPIC = "bus-abc123"

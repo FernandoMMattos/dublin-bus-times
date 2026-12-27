@@ -73,8 +73,9 @@ def load_new_stops(conn: sqlite3.Connection, gtfs_dir: Path) -> dict[str, int] |
         return load_feeds(conn, feeds, stop_ids)
 
 
-def run_apart(job: Callable[[], None]) -> None:
-    """Run a timetable job in a process of its own and wait for it to end.
+def run_apart(job: Callable[[], None]) -> bool:
+    """Run a timetable job in a process of its own, wait for it to end and
+    say whether it worked.
 
     Python keeps memory it has used, so a load inside the server would leave it
     about 20 MB bigger every time. A child process gives all of it back.
@@ -85,6 +86,8 @@ def run_apart(job: Callable[[], None]) -> None:
         child.join()
     if child.exitcode != 0:
         logger.error("%s stopped with exit code %s", job.__name__, child.exitcode)
+        return False
+    return True
 
 
 def seconds_until(at: time, now: datetime) -> float:

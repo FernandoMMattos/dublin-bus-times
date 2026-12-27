@@ -1,9 +1,12 @@
 import logging
+import sqlite3
 
 import pytest
 
-from app import main
+from app import deps, main
 from app.auth import create_user
+from app.db import init_db
+from app.notify import NotifyError, new_topic
 
 WEEK = {"start": "2026-12-14", "end": "2026-12-20"}
 
@@ -217,6 +220,93 @@ def test_background_load_needs_a_timetable_folder(monkeypatch, caplog):
     main.load_new_timetables()
 
     assert "run load-gtfs" in caplog.text
+
+
+# Telling the owner when the nightly refresh fails
+
+
+@pytest.fixture
+def server_db(monkeypatch, tmp_path):
+    """The database file main's background jobs open, with "me" as the owner."""
+    path = tmp_path / "test.db"
+    monkeypatch.setattr(main, "DB_PATH", str(path))
+    monkeypatch.setattr(deps, "OWNER_ID", "me")
+    conn = sqlite3.connect(path)
+    init_db(conn)
+    yield conn
+    conn.close()
+
+
+@pytest.fixture
+def sent(monkeypatch):
+    """The alerts main sends, kept here instead of going to ntfy."""
+    sent = []
+
+    def fake_send(client, topic, title, message, click=None, priority="high"):
+        sent.append({"topic": topic, "title": title, "priority": priority})
+
+    monkeypatch.setattr(main, "send", fake_send)
+    return sent
+
+
+def test_a_failed_refresh_tells_the_owner(server_db, sent, monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
+    new_topic(server_db, "friend")
+    mine = new_topic(server_db, "me")
+    jobs = []
+
+    def failed(job):
+        jobs.append(job)
+        return False
+
+    monkeypatch.setattr(main, "run_apart", failed)
+
+    main.refresh_or_tell_owner()
+
+    assert jobs == [main.refresh_timetables]
+    assert sent == [
+        {"topic": mine, "title": "Timetable refresh failed", "priority": "default"}
+    ]
+    assert mine not in caplog.text
+
+
+def test_a_good_refresh_tells_nobody(server_db, sent, monkeypatch):
+    new_topic(server_db, "me")
+    monkeypatch.setattr(main, "run_apart", lambda job: True)
+
+    main.refresh_or_tell_owner()
+
+    assert sent == []
+
+
+def test_nobody_is_told_without_an_owner(server_db, sent, monkeypatch, caplog):
+    new_topic(server_db, "me")
+    monkeypatch.setattr(deps, "OWNER_ID", None)
+
+    main.tell_owner("Timetable refresh failed", "The old one is still in use.")
+
+    assert sent == []
+    assert "OWNER_ID is not set" in caplog.text
+
+
+def test_an_owner_without_notifications_isnt_told(server_db, sent, caplog):
+    main.tell_owner("Timetable refresh failed", "The old one is still in use.")
+
+    assert sent == []
+    assert "the owner has no ntfy topic" in caplog.text
+
+
+def test_ntfy_being_down_is_logged(server_db, monkeypatch, caplog):
+    new_topic(server_db, "me")
+
+    def down(*args, **kwargs):
+        raise NotifyError("couldn't reach ntfy: ConnectError")
+
+    monkeypatch.setattr(main, "send", down)
+
+    main.tell_owner("Timetable refresh failed", "The old one is still in use.")
+
+    assert "couldn't tell the owner: couldn't reach ntfy" in caplog.text
 
 
 def test_search_stops(client, loaded):

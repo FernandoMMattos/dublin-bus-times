@@ -157,13 +157,13 @@ def crash():
 def test_a_job_runs_in_a_process_of_its_own(tmp_path):
     pid_file = tmp_path / "pid"
 
-    run_apart(partial(write_pid, pid_file))
+    assert run_apart(partial(write_pid, pid_file)) is True
 
     assert int(pid_file.read_text()) != os.getpid()
 
 
 def test_a_job_that_fails_is_logged(caplog):
-    run_apart(crash)
+    assert run_apart(crash) is False
 
     assert "crash stopped with exit code 1" in caplog.text
 

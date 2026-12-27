@@ -18,9 +18,14 @@ class NotifyError(Exception):
 
 
 def send(
-    client: httpx.Client, topic: str, title: str, message: str, click: str | None = None
+    client: httpx.Client,
+    topic: str,
+    title: str,
+    message: str,
+    click: str | None = None,
+    priority: str = "high",
 ) -> None:
-    headers = {"Title": title, "Tags": "bus", "Priority": "high"}
+    headers = {"Title": title, "Tags": "bus", "Priority": priority}
     if click:
         headers["Click"] = click
     # httpx's errors show the URL, and the URL has the topic in it. Errors end
