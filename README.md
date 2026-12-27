@@ -55,14 +55,15 @@ The planner compares every journey in my profile, allows for the walk at both en
 
 ## Tech
 
-| Part     | Built with                                                        |
-| -------- | ----------------------------------------------------------------- |
-| Backend  | Python 3.14, FastAPI, Pydantic, SQLite, uv, pytest, Ruff          |
-| Frontend | React 19, TypeScript, Vite, CSS Modules, Vitest, oxlint, Prettier |
-| Hosting  | Multi-stage Docker build on Fly.io                                |
-| Phone    | iOS Shortcuts automations                                         |
+| Part     | Built with                                                                     |
+| -------- | ------------------------------------------------------------------------------ |
+| Backend  | Python 3.14, FastAPI, Pydantic, SQLite, uv, pytest, Ruff                       |
+| Frontend | React 19, TypeScript, Vite, CSS Modules, Vitest, oxlint, Prettier              |
+| Hosting  | Multi-stage Docker build on Fly.io, deployed by GitHub Actions when tests pass |
+| Phone    | iOS Shortcuts automations                                                      |
 
 ```
+.github/      tests on every push and pull request, then deploys main to Fly.io
 backend/
   app/        API, sign-in, trip planner, GTFS reader, live feed, nightly refresh, admin commands
   profiles/   example.yaml, a profile to copy and import
@@ -117,6 +118,8 @@ You can also write your profile as a file: copy `profiles/example.yaml`, look up
 uv run pytest     # in backend/
 npx vitest run    # in frontend/
 ```
+
+GitHub Actions runs these on every push, along with the linters and a Docker build that must start and answer. When everything passes on `main`, it deploys to Fly.io.
 
 ## Inviting people
 
