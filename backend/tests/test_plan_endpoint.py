@@ -4,6 +4,7 @@ import httpx
 import pytest
 from google.transit.gtfs_realtime_pb2 import FeedMessage, TripDescriptor
 
+from app.auth import create_user
 from app.checkins import Checkin, load_checkins
 from app.live import LiveFeed
 from app.main import (
@@ -434,3 +435,71 @@ def test_plan_today_without_a_profile_is_none(loaded):
     save_days(loaded, "me", {date(2026, 12, 14): DayPlan.MORNING})
 
     assert plan_today(loaded, "me", datetime(2026, 12, 14, 5, tzinfo=DUBLIN)) is None
+
+
+# The Week tab's preview
+
+WEEK = {"start": MONDAY, "end": "2026-12-20"}
+
+
+@pytest.fixture
+def week_tab(client, loaded):
+    """The web app, signed in as "me", with trips saved."""
+    save_profile(loaded, "me", PROFILE)
+    return client
+
+
+def test_the_preview_shows_each_working_day(week_tab):
+    week = {MONDAY: "morning", "2026-12-15": "off", "2026-12-16": "evening"}
+    week_tab.put("/schedule", json={"days": week})
+
+    response = week_tab.get("/plans", params=WEEK)
+
+    assert response.status_code == 200
+    monday, wednesday = response.json()
+    assert monday["day"] == MONDAY
+    assert (monday["slot"], monday["start"]) == ("morning", "07:00:00")
+    assert monday["leave_at"] == "06:25:00"
+    assert monday["trip"]["route"] == "39A"
+    # The test timetable has no trip that gets you in for 14:00.
+    assert wednesday["day"] == "2026-12-16"
+    assert (wednesday["slot"], wednesday["start"]) == ("evening", "14:00:00")
+    assert (wednesday["leave_at"], wednesday["trip"]) == (None, None)
+
+
+def test_the_preview_uses_the_emails_start_time(week_tab, loaded):
+    week_tab.put("/schedule", json={"days": {MONDAY: "morning"}})
+    # The 06:30 bus gets in at 06:52 plus a 3-minute walk: too late for 06:50.
+    save_email_days(loaded, "me", {date(2026, 12, 14): time(6, 50)})
+
+    [monday] = week_tab.get("/plans", params=WEEK).json()
+
+    assert (monday["start"], monday["leave_at"]) == ("06:50:00", None)
+
+
+def test_the_preview_without_trips_is_empty(client):
+    client.put("/schedule", json={"days": {MONDAY: "morning"}})
+
+    assert client.get("/plans", params=WEEK).json() == []
+
+
+def test_the_preview_is_only_your_own(week_tab, sign_in, conn):
+    week_tab.put("/schedule", json={"days": {MONDAY: "morning"}})
+    create_user(conn, "friend")
+    save_profile(conn, "friend", PROFILE)
+    friend = sign_in("friend")
+    friend.put("/schedule", json={"days": {"2026-12-15": "morning"}})
+
+    previews = friend.get("/plans", params=WEEK).json()
+
+    assert [preview["day"] for preview in previews] == ["2026-12-15"]
+
+
+@pytest.mark.parametrize(
+    ("end", "status"),
+    [("2026-12-13", 400), ("2026-12-27", 200), ("2026-12-28", 400)],
+)
+def test_the_preview_covers_up_to_14_days(week_tab, end, status):
+    response = week_tab.get("/plans", params={"start": MONDAY, "end": end})
+
+    assert response.status_code == status

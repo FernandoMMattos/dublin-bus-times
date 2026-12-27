@@ -4,7 +4,7 @@ import sqlite3
 import threading
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from functools import cache
 from pathlib import Path
 from typing import Annotated
@@ -381,15 +381,60 @@ def get_plan(
             f"for the {trip.route} at {trip.departs:%H:%M} ({best.journey}){note}"
         ),
         leave_at=alarm_time(best.leave_at),
-        trip=Trip(
-            journey=best.journey,
-            route=trip.route,
-            headsign=trip.headsign,
-            departs=trip.departs,
-            arrives=trip.arrives,
-        ),
+        trip=trip_of(best),
         quiet=quiet,
     )
+
+
+def trip_of(best: Plan) -> Trip:
+    trip = best.departure
+    return Trip(
+        journey=best.journey,
+        route=trip.route,
+        headsign=trip.headsign,
+        departs=trip.departs,
+        arrives=trip.arrives,
+    )
+
+
+MAX_PREVIEW = timedelta(days=13)
+
+
+class Preview(BaseModel):
+    day: date
+    slot: Shift
+    start: time
+    leave_at: time | None = None
+    trip: Trip | None = None
+
+
+@app.get("/plans")
+def read_plans(start: date, end: date, db: Db, user: User) -> list[Preview]:
+    if end < start:
+        raise HTTPException(status_code=400, detail="end must not be before start")
+    if end - start > MAX_PREVIEW:
+        raise HTTPException(status_code=400, detail="ask for 14 days at most")
+    profile = get_profile(db, user)
+    if profile is None:
+        return []
+
+    previews = []
+    for day, working in get_days(db, user, start, end).items():
+        if working == DayPlan.OFF:
+            continue
+        slot = Shift(working)
+        shift_at = shift_start(db, user, profile, slot, day)
+        best = plan(db, profile.journeys, shift_at)
+        previews.append(
+            Preview(
+                day=day,
+                slot=slot,
+                start=shift_at.time(),
+                leave_at=alarm_time(best.leave_at) if best else None,
+                trip=trip_of(best) if best else None,
+            )
+        )
+    return previews
 
 
 if FRONTEND_DIR:

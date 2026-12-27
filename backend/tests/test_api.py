@@ -81,6 +81,7 @@ def test_writing_needs_a_token(anon_client, conn):
     [
         ("GET", "/schedule?start=2026-12-14&end=2026-12-20"),
         ("PUT", "/schedule"),
+        ("GET", "/plans?start=2026-12-14&end=2026-12-20"),
         ("GET", "/profile"),
         ("PUT", "/profile"),
         ("GET", "/stops?q=home"),
