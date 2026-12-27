@@ -137,6 +137,25 @@ If you can't sign in yourself, the command line still works:
 fly ssh console -C "python -m app.cli invite anna"
 ```
 
+## Backups
+
+Everything the server keeps is one SQLite file on a Fly volume: accounts, trips, schedules and the loaded timetables. Fly snapshots the volume every day and keeps each snapshot for 5 days, so a restore loses at most a day of changes.
+
+A restore was tested in December 2026. The newest snapshot was turned into a new volume and opened on a throwaway machine. It passed SQLite's integrity check, and every table was there.
+
+To restore, in the repo root:
+
+```sh
+fly volumes list                                      # the ID of the volume called data
+fly volumes snapshots list <volume id>                # oldest first: pick one marked created
+fly volumes create data --snapshot-id <snapshot id> --region lhr --yes
+fly machine list                                      # the ID of the running machine
+fly machine clone <machine id> --attach-volume <new volume id>:/data
+fly machine destroy <old machine id> --force
+```
+
+The clone is a copy of the running machine, with the same image, settings and secrets, but it starts on the restored volume. Keep the old volume until the app looks right, then delete it with `fly volumes destroy <old volume id>`.
+
 ## Data
 
 Timetables and live data come from the [National Transport Authority](https://www.transportforireland.ie/transitData/PT_Data.html), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This project isn't affiliated with the NTA, Dublin Bus or Luas.
