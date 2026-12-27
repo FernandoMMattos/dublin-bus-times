@@ -192,12 +192,17 @@ def check_alarms() -> None:
 
 
 def note_restart() -> None:
-    conn = sqlite3.connect(DB_PATH)
     try:
-        init_db(conn)
-        outage = note_start(conn, datetime.now(UTC))
-    finally:
-        conn.close()
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            init_db(conn)
+            outage = note_start(conn, datetime.now(UTC))
+        finally:
+            conn.close()
+    except Exception:
+        # Spotting an outage is an extra: it mustn't stop the server starting.
+        logger.exception("couldn't check whether the server was down")
+        return
     if outage is not None:
         logger.warning(
             "the server was down from %s to %s",

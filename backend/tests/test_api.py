@@ -391,6 +391,12 @@ def test_a_restart_after_a_long_gap_is_saved_and_logged(server_db, caplog):
     assert "the server was down" in caplog.text
 
 
+def test_a_failed_outage_check_doesnt_stop_the_Server(monkeypatch, tmp_path, caplog):
+    monkeypatch.setattr(main, "DB_PATH", str(tmp_path / "missing" / "test.db"))
+    main.note_restart()
+    assert "couldn't check whether the server was down" in caplog.text
+
+
 def test_the_heartbeat_is_saved(server_db):
     beat(server_db, datetime.now(UTC) - timedelta(hours=1))
 
