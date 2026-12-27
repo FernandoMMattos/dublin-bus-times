@@ -3,6 +3,7 @@ import sqlite3
 from datetime import datetime, timedelta
 
 from app.auth import hash_token, stamp
+from app.passkeys import APP_ORIGIN
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS invites (
@@ -37,3 +38,7 @@ def invited_user(conn: sqlite3.Connection, token: str, now: datetime) -> str | N
 def use_invite(conn: sqlite3.Connection, token: str) -> None:
     with conn:
         conn.execute("DELETE FROM invites WHERE token_hash = ?", (hash_token(token),))
+
+
+def invite_link(token: str) -> str:
+    return f"{APP_ORIGIN}/#invite={token}"

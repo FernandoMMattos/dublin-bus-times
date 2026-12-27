@@ -11,10 +11,9 @@ from google.transit.gtfs_realtime_pb2 import FeedMessage, TripDescriptor
 from app.auth import create_user, reset_token, user_exists
 from app.db import DB_PATH, init_db
 from app.gtfs import NoTripsError, find_stops, load_feeds
-from app.invites import INVITE_LENGTH, create_invite
+from app.invites import INVITE_LENGTH, create_invite, invite_link
 from app.live import fetch_trip_updates
 from app.notify import save_topic, send_test, shortcut_link, topic_for
-from app.passkeys import APP_ORIGIN
 from app.profiles import (
     DUBLIN,
     Profile,
@@ -153,7 +152,7 @@ def main() -> None:
                 f"Invite link for {args.user_id}, works once within "
                 f"{INVITE_LENGTH.days} days:"
             )
-            print(f"{APP_ORIGIN}/#invite={token}")
+            print(invite_link(token))
         elif args.command == "reset-token":
             token = reset_token(conn, args.user_id)
             if token is None:

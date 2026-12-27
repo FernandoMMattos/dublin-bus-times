@@ -6,9 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, StringConstraints
 
 from app import passkeys
-from app.auth import delete_user, reset_token
-from app.deps import SESSION_COOKIE, Db, User, session_cookie
-from app.invites import invited_user, use_invite
+from app.auth import create_user, delete_user, reset_token, user_exists
+from app.deps import SESSION_COOKIE, Db, Owner, User, is_owner, session_cookie
+from app.invites import create_invite, invite_link, invited_user, use_invite
 from app.names import name_for, save_name
 from app.passkeys import PasskeyError
 from app.sessions import create_session, end_session
@@ -26,6 +26,7 @@ BAD_PASSKEY = "That passkey didn't work. Try again."
 class Me(BaseModel):
     user: str
     name: str | None
+    owner: bool
 
 
 class NameBody(BaseModel):
@@ -57,8 +58,18 @@ class ShortcutKey(BaseModel):
     key: str
 
 
+class InviteRequest(BaseModel):
+    user_id: Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{1,30}$")]
+    new_phone: bool = False
+
+
+class Invite(BaseModel):
+    user_id: str
+    link: str
+
+
 def me(db: Db, user_id: str) -> Me:
-    return Me(user=user_id, name=name_for(db, user_id))
+    return Me(user=user_id, name=name_for(db, user_id), owner=is_owner(user_id))
 
 
 def start_session(response: Response, db: Db, user_id: str) -> Me:
@@ -123,6 +134,22 @@ def register_options(body: InviteBody, db: Db) -> Challenge:
         db, user_id, datetime.now(UTC)
     )
     return Challenge(challenge_id=challenge_id, options=options)
+
+
+@router.post("/invites")
+def make_invite(body: InviteRequest, db: Db, owner: Owner) -> Invite:
+    """A one-time link for the owner to send, making the account if it's new."""
+    exists = user_exists(db, body.user_id)
+    if exists and not body.new_phone:
+        raise HTTPException(
+            status_code=409, detail=f"{body.user_id} already has an account."
+        )
+    if not exists:
+        create_user(db, body.user_id)
+    token = create_invite(db, body.user_id, datetime.now(UTC))
+    why = "a new phone" if exists else "a new account"
+    logger.info("%s invited %s for %s", owner, body.user_id, why)
+    return Invite(user_id=body.user_id, link=invite_link(token))
 
 
 @router.post("/register")

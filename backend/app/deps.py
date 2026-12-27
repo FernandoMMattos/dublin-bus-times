@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from datetime import UTC, datetime
 from typing import Annotated
@@ -10,6 +11,8 @@ from app.db import get_db
 from app.sessions import user_for_session
 
 SESSION_COOKIE = "session"
+
+OWNER_ID = os.environ.get("OWNER_ID")
 
 Db = Annotated[sqlite3.Connection, Depends(get_db)]
 
@@ -46,3 +49,16 @@ def shortcut_user(
 
 User = Annotated[str, Depends(current_user)]
 ShortcutUser = Annotated[str, Depends(shortcut_user)]
+
+
+def is_owner(user_id: str) -> bool:
+    return user_id == OWNER_ID
+
+
+def owner_user(user: User) -> str:
+    if not is_owner(user):
+        raise HTTPException(status_code=403, detail="only the owner can do this")
+    return user
+
+
+Owner = Annotated[str, Depends(owner_user)]

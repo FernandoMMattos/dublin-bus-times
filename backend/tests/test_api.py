@@ -88,6 +88,7 @@ def test_writing_needs_a_token(anon_client, conn):
         ("GET", "/stops/HOME"),
         ("GET", "/auth/me"),
         ("POST", "/auth/shortcut-key"),
+        ("POST", "/auth/invites"),
         ("DELETE", "/auth/me"),
         ("GET", "/ntfy/topic"),
         ("POST", "/ntfy/topic"),

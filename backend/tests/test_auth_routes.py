@@ -3,11 +3,13 @@ from datetime import UTC, datetime
 import pytest
 from fastapi.testclient import TestClient
 
+from app import deps
 from app.auth import create_user, user_exists, user_for_token
 from app.auth_routes import BAD_INVITE, BAD_PASSKEY, COOKIE_MAX_AGE
 from app.deps import SESSION_COOKIE
-from app.invites import create_invite
+from app.invites import create_invite, invited_user
 from app.main import app
+from app.passkeys import APP_ORIGIN
 from tests.fake_phone import FakePhone
 
 
@@ -15,7 +17,7 @@ def test_me_with_a_session(client):
     response = client.get("/auth/me")
 
     assert response.status_code == 200
-    assert response.json() == {"user": "me", "name": None}
+    assert response.json() == {"user": "me", "name": None, "owner": False}
 
 
 def test_me_needs_signing_in(anon_client):
@@ -79,8 +81,12 @@ def test_change_my_name(client):
     response = client.put("/auth/me/name", json={"name": "Anna"})
 
     assert response.status_code == 200
-    assert response.json() == {"user": "me", "name": "Anna"}
-    assert client.get("/auth/me").json() == {"user": "me", "name": "Anna"}
+    assert response.json() == {"user": "me", "name": "Anna", "owner": False}
+    assert client.get("/auth/me").json() == {
+        "user": "me",
+        "name": "Anna",
+        "owner": False,
+    }
 
 
 def test_a_new_name_replaces_the_old_one(client):
@@ -103,7 +109,7 @@ def test_an_empty_name_forgets_it(client, empty):
 
     response = client.put("/auth/me/name", json={"name": empty})
 
-    assert response.json() == {"user": "me", "name": None}
+    assert response.json() == {"user": "me", "name": None, "owner": False}
 
 
 @pytest.mark.parametrize(
@@ -117,7 +123,11 @@ def test_my_name_is_mine_only(client, sign_in, conn):
     create_user(conn, "friend")
     client.put("/auth/me/name", json={"name": "Anna"})
 
-    assert sign_in("friend").get("/auth/me").json() == {"user": "friend", "name": None}
+    assert sign_in("friend").get("/auth/me").json() == {
+        "user": "friend",
+        "name": None,
+        "owner": False,
+    }
 
 
 def test_the_name_comes_back_when_signing_in(browser, invite):
@@ -126,7 +136,11 @@ def test_the_name_comes_back_when_signing_in(browser, invite):
     browser.put("/auth/me/name", json={"name": "Anna"})
     other = TestClient(app, base_url="https://testserver")
 
-    assert sign_in_with(other, phone).json() == {"user": "anna", "name": "Anna"}
+    assert sign_in_with(other, phone).json() == {
+        "user": "anna",
+        "name": "Anna",
+        "owner": False,
+    }
 
 
 def test_changing_a_name_needs_signing_in(anon_client):
@@ -177,8 +191,12 @@ def test_an_invite_adds_a_passkey_and_signs_in(browser, invite):
     response = accept(browser, invite, FakePhone())
 
     assert response.status_code == 200
-    assert response.json() == {"user": "anna", "name": None}
-    assert browser.get("/auth/me").json() == {"user": "anna", "name": None}
+    assert response.json() == {"user": "anna", "name": None, "owner": False}
+    assert browser.get("/auth/me").json() == {
+        "user": "anna",
+        "name": None,
+        "owner": False,
+    }
 
 
 def test_the_session_cookie_is_locked_down(browser, invite):
@@ -222,8 +240,12 @@ def test_the_passkey_signs_in_on_another_browser(browser, invite):
 
     response = sign_in_with(other, phone)
 
-    assert response.json() == {"user": "anna", "name": None}
-    assert other.get("/auth/me").json() == {"user": "anna", "name": None}
+    assert response.json() == {"user": "anna", "name": None, "owner": False}
+    assert other.get("/auth/me").json() == {
+        "user": "anna",
+        "name": None,
+        "owner": False,
+    }
 
 
 def test_unknown_passkey_doesnt_sign_in(browser):
@@ -233,3 +255,81 @@ def test_unknown_passkey_doesnt_sign_in(browser):
     assert response.json() == {"detail": BAD_PASSKEY}
     assert "set-cookie" not in response.headers
     assert browser.get("/auth/me").status_code == 401
+
+
+LINK = f"{APP_ORIGIN}/#invite="
+
+
+@pytest.fixture
+def owner(client, monkeypatch):
+    """The web app, signed in as "me", who runs this server."""
+    monkeypatch.setattr(deps, "OWNER_ID", "me")
+    return client
+
+
+def test_me_says_who_runs_the_server(owner, sign_in, conn):
+    create_user(conn, "friend")
+
+    assert owner.get("/auth/me").json()["owner"] is True
+    assert sign_in("friend").get("/auth/me").json()["owner"] is False
+
+
+def test_the_owner_invites_someone_new(owner, browser, conn, caplog):
+    caplog.set_level("INFO")
+
+    response = owner.post("/auth/invites", json={"user_id": "anna"})
+
+    assert response.status_code == 200
+    assert response.json()["user_id"] == "anna"
+    assert user_exists(conn, "anna")
+    link = response.json()["link"]
+    assert link.startswith(LINK)
+    token = link.removeprefix(LINK)
+    assert accept(browser, token, FakePhone()).json()["user"] == "anna"
+    assert "me invited anna for a new account" in caplog.text
+    assert token not in caplog.text
+
+
+def test_someone_with_an_account_isnt_invited_by_mistake(owner, conn):
+    create_user(conn, "anna")
+
+    response = owner.post("/auth/invites", json={"user_id": "anna"})
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "anna already has an account."}
+    assert conn.execute("SELECT COUNT(*) FROM invites").fetchone() == (0,)
+
+
+def test_a_new_phone_adds_a_passkey_to_their_account(owner, conn, caplog):
+    caplog.set_level("INFO")
+    create_user(conn, "anna")
+
+    response = owner.post("/auth/invites", json={"user_id": "anna", "new_phone": True})
+
+    token = response.json()["link"].removeprefix(LINK)
+    assert invited_user(conn, token, datetime.now(UTC)) == "anna"
+    assert "me invited anna for a new phone" in caplog.text
+
+
+@pytest.mark.parametrize("user_id", ["", "Anna", "anna smith", "anna!", "a" * 31])
+def test_a_user_id_is_short_and_plain(owner, conn, user_id):
+    response = owner.post("/auth/invites", json={"user_id": user_id})
+
+    assert response.status_code == 422
+    assert conn.execute("SELECT COUNT(*) FROM users").fetchone() == (1,)
+
+
+@pytest.mark.parametrize("owner_id", ["boss", None])
+def test_only_the_owner_can_invite(client, conn, monkeypatch, owner_id):
+    monkeypatch.setattr(deps, "OWNER_ID", owner_id)
+
+    response = client.post("/auth/invites", json={"user_id": "anna"})
+
+    assert response.status_code == 403
+    assert not user_exists(conn, "anna")
+
+
+def test_inviting_needs_signing_in(anon_client):
+    response = anon_client.post("/auth/invites", json={"user_id": "anna"})
+
+    assert response.status_code == 401
