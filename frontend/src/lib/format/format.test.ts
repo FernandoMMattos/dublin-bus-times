@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest"
 import {
   dayName,
   lastEmailLabel,
+  previewLabel,
   servicesLabel,
   shortTime,
   stopLabel,
@@ -89,5 +90,41 @@ describe("lastEmailLabel", () => {
     expect(lastEmailLabel(SATURDAY, null)).toBe(
       "Last email Sat 26 Dec at 10:14 couldn't be read. Set your week by hand.",
     )
+  })
+})
+
+describe("previewLabel", () => {
+  const MONDAY = {
+    day: "2026-12-14",
+    slot: "morning" as const,
+    start: "07:00:00",
+    leave_at: "06:25:00",
+    trip: {
+      journey: "Bus",
+      route: "39A",
+      headsign: "Ongar",
+      departs: "2026-12-14T06:30:00Z",
+      arrives: "2026-12-14T06:52:00Z",
+    },
+  }
+
+  test("says when the alarm rings and for which trip", () => {
+    expect(previewLabel(MONDAY)).toBe(
+      "Alarm at 06:25 for the 39A at 06:30 (Bus)",
+    )
+  })
+
+  test("shows the trip in Irish summer time", () => {
+    // 05:30 UTC is 06:30 in Dublin in July.
+    const july = {
+      ...MONDAY,
+      trip: { ...MONDAY.trip, departs: "2026-07-06T05:30:00Z" },
+    }
+    expect(previewLabel(july)).toMatch(/at 06:30 \(Bus\)$/)
+  })
+
+  test("says when no trip gets you in", () => {
+    const evening = { ...MONDAY, start: "14:00:00", leave_at: null, trip: null }
+    expect(previewLabel(evening)).toBe("No trip gets you to work by 14:00")
   })
 })

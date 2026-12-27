@@ -2,8 +2,9 @@
   position: relative;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   padding: 11px 16px;
 }
 
@@ -24,4 +25,15 @@
 .today .weekday {
   color: var(--blue);
   font-weight: 600;
+}
+
+.preview {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+.late {
+  color: var(--red);
 }

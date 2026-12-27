@@ -8,11 +8,20 @@ import {
   weekLabel,
 } from "../../lib/dates/dates"
 import { getDays, saveDays, type DayPlan, type Days } from "../../api/schedule"
+import { getPreviews, type Previews } from "../../api/plans/plans"
 import { UnauthorizedError } from "../../api/client/client"
 import DayRow from "../DayRow/DayRow"
 import { useToday } from "../../hooks/useToday"
 
 type Status = "loading" | "ready" | "saving" | "failed"
+
+async function loadPreviews(monday: Date): Promise<Previews> {
+  try {
+    return await getPreviews(monday, addDays(monday, 6))
+  } catch {
+    return {}
+  }
+}
 
 type Props = {
   onUnauthorized: () => void
@@ -25,20 +34,32 @@ export default function WeekPlanner({ onUnauthorized, showToast }: Props) {
   const [status, setStatus] = useState<Status>("loading")
   const [saved, setSaved] = useState<Days>({})
   const [draft, setDraft] = useState<Days>({})
+  const [previews, setPreviews] = useState<Previews>({})
 
   const changes = Object.fromEntries(
     Object.entries(draft).filter(([day, plan]) => saved[day] !== plan),
   )
   const hasChanges = Object.keys(changes).length > 0
 
+  function previewOf(day: Date) {
+    const key = isoDate(day)
+    if (key < isoDate(today) || draft[key] !== saved[key]) return undefined
+    return previews[key]
+  }
+  const hasPreviews = daysOfWeek(monday).some(previewOf)
+
   useEffect(() => {
     let ignore = false
     async function load() {
       try {
-        const days = await getDays(monday, addDays(monday, 6))
+        const [days, previews] = await Promise.all([
+          getDays(monday, addDays(monday, 6)),
+          loadPreviews(monday),
+        ])
         if (ignore) return
         setSaved(days)
         setDraft(days)
+        setPreviews(previews)
         setStatus("ready")
       } catch (error) {
         if (ignore) return
@@ -68,7 +89,9 @@ export default function WeekPlanner({ onUnauthorized, showToast }: Props) {
     setStatus("saving")
     try {
       const days = await saveDays(changes)
+      const fresh = await loadPreviews(monday)
       setSaved({ ...saved, ...days })
+      setPreviews(fresh)
       showToast("Saved!")
     } catch (error) {
       if (error instanceof UnauthorizedError) return onUnauthorized()
@@ -115,10 +138,17 @@ export default function WeekPlanner({ onUnauthorized, showToast }: Props) {
               day={day}
               isToday={isoDate(day) === isoDate(today)}
               plan={draft[isoDate(day)]}
+              preview={previewOf(day)}
               onChange={(plan) => choose(day, plan)}
             />
           ))}
         </ul>
+      )}
+
+      {hasPreviews && status !== "failed" && (
+        <p className={styles.note}>
+          From the timetable. On the day, your alarm follows live times.
+        </p>
       )}
 
       <button

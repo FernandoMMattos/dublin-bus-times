@@ -27,6 +27,12 @@
   transition: opacity 0.2s ease;
 }
 
+.note {
+  margin: -16px 16px 24px;
+  color: var(--secondary);
+  font-size: 13px;
+}
+
 .loading {
   opacity: 0.4;
 }

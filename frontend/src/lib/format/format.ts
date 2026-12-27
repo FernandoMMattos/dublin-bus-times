@@ -1,9 +1,17 @@
+import type { Preview } from "../../api/plans/plans"
 import type { Weekday } from "../../api/profile"
 import type { Service, Stop } from "../../api/stops"
 import { shortDate } from "../dates/dates"
 
 export function shortTime(time: string): string {
   return time.slice(0, 5)
+}
+
+function clockTime(moment: Date): string {
+  return moment.toLocaleTimeString("en-IE", {
+    hour: "2-digit",
+    minute: "2-digit",
+  })
 }
 
 export function dayName(day: Weekday): string {
@@ -28,14 +36,17 @@ export function lastEmailLabel(
   if (at === null) return "No schedule email yet."
   const moment = new Date(at)
   const day = moment.toLocaleDateString("en-IE", { weekday: "short" })
-  const time = moment.toLocaleTimeString("en-IE", {
-    hour: "2-digit",
-    minute: "2-digit",
-  })
-  const when = `${day} ${shortDate(moment)} at ${time}`
+  const when = `${day} ${shortDate(moment)} at ${clockTime(moment)}`
   if (daysChanged === null)
     return `Last email ${when} couldn't be read. Set your week by hand.`
   if (daysChanged === 0) return `Last email ${when}: nothing changed.`
   const days = daysChanged === 1 ? "1 day" : `${daysChanged} days`
   return `Last email ${when}: ${days} changed.`
+}
+
+export function previewLabel({ start, leave_at, trip }: Preview): string {
+  if (leave_at === null || trip === null)
+    return `No trip gets you to work by ${shortTime(start)}`
+  const departs = clockTime(new Date(trip.departs))
+  return `Alarm at ${shortTime(leave_at)} for the ${trip.route} at ${departs} (${trip.journey})`
 }
