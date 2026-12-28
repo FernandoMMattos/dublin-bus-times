@@ -327,8 +327,9 @@ class Status(BaseModel):
 
 
 @app.get("/status")
-def read_status(db: Db, user: User, now: Now) -> Status:
-    """Whether the server was down lately, so the app can say so."""
+def read_status(db: Db, now: Now) -> Status:
+    """Whether the server was down lately, so the app can say so. Anyone can
+    ask: the app does before it knows who's signed in, and it's no secret."""
     return Status(outage=last_outage(db, now))
 
 

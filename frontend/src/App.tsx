@@ -19,7 +19,7 @@ const TITLES: Record<Page, string> = {
 }
 
 export default function App() {
-  const { session, signIn, signOut, markSignedOut } = useSession()
+  const { session, outage, signIn, signOut, markSignedOut } = useSession()
   const { toast, showToast } = useToast()
   const { page, invite } = usePage()
 
@@ -73,7 +73,7 @@ export default function App() {
         </>
       ) : session.status === "signedIn" ? (
         <>
-          <OutageBanner />
+          <OutageBanner outage={outage} />
           <PageTabs current={page} />
           <div hidden={page !== "week"}>
             <WeekPlanner

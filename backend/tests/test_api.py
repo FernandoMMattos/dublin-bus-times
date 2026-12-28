@@ -100,7 +100,6 @@ def test_writing_needs_a_token(anon_client, conn):
         ("GET", "/ntfy/topic"),
         ("POST", "/ntfy/topic"),
         ("POST", "/ntfy/test"),
-        ("GET", "/status"),
     ],
 )
 def test_the_shortcut_key_only_works_for_plans(shortcut, method, path):
@@ -366,6 +365,10 @@ def test_reading_a_stop_needs_a_token(anon_client):
 
 def test_status_without_an_outage(client):
     assert client.get("/status").json() == {"outage": None}
+
+
+def test_status_needs_no_sign_in(anon_client):
+    assert anon_client.get("/status").status_code == 200
 
 
 def test_status_shows_a_recent_outage(client, conn):

@@ -53,6 +53,7 @@ The planner compares every journey in my profile, allows for the walk at both en
 - **Private by default.** The web app signs in with passkeys, so there's no password to steal, and the session cookie can't be read by scripts. The Shortcut's key can only ask when to leave, not read or change anything. Only hashes of tokens are stored, a Content Security Policy limits the page to its own scripts, and my real stops never enter the repo.
 - **It keeps watching after the alarm is set.** Every minute the server checks the plan again. If the bus is cancelled or I need to leave earlier, it sends a push notification through ntfy, and tapping it re-runs the Shortcut to move the alarm.
 - **It says when it was down.** While it runs, the server saves the time every minute. When it starts, a gap of 5 minutes or more means it was down, so for the next day the web app shows a banner with the times and explains that Shortcuts couldn't set alarms then. Deploys restart it in seconds, so they don't count.
+- **Fast and accessible, and kept that way.** Every page scores 100 in all four Lighthouse categories, on a simulated slow phone, and passes WCAG 2.2 AA in light and dark mode. Browser tests check both on every push, so a change that breaks either never deploys.
 
 ## Tech
 
@@ -60,6 +61,7 @@ The planner compares every journey in my profile, allows for the walk at both en
 | -------- | ------------------------------------------------------------------------------ |
 | Backend  | Python 3.14, FastAPI, Pydantic, SQLite, uv, pytest, Ruff, ty                   |
 | Frontend | React 19, TypeScript, Vite, CSS Modules, Vitest, oxlint, Prettier              |
+| Browser  | Playwright, axe, Lighthouse                                                    |
 | Hosting  | Multi-stage Docker build on Fly.io, deployed by GitHub Actions when tests pass |
 | Phone    | iOS Shortcuts automations                                                      |
 
@@ -70,6 +72,7 @@ backend/
   profiles/   example.yaml, a profile to copy and import
   tests/
 frontend/
+  e2e/        browser tests, with a made-up timetable
   src/        api/, components/, hooks/, lib/
 Dockerfile    builds the frontend, then the server image
 fly.toml
@@ -116,12 +119,16 @@ You can also write your profile as a file: copy `profiles/example.yaml`, look up
 ### Tests
 
 ```sh
-uv run pytest     # in backend/
-uv run ty check   # in backend/
-npx vitest run    # in frontend/
+uv run pytest         # in backend/
+uv run ty check       # in backend/
+npx vitest run        # in frontend/
+npm run build         # in frontend/, then
+npx playwright test   # browser tests, in your installed Chrome
 ```
 
-GitHub Actions runs these on every push, along with the linters and a Docker build that must start and answer. When everything passes on `main`, it deploys to Fly.io.
+The browser tests start the real server with an empty database and a made-up timetable. A virtual passkey signs up, signs in and plans a week. Then axe checks every page in light and dark mode, and Lighthouse must score 100 in all four categories.
+
+GitHub Actions runs all of these on every push, along with the linters and a Docker build that must start and answer. When everything passes on `main`, it deploys to Fly.io.
 
 ## Inviting people
 

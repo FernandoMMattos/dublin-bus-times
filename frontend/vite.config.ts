@@ -21,5 +21,7 @@ export default defineConfig({
   },
   test: {
     env: { TZ: "Europe/Dublin" },
+    // Playwright runs the browser tests in e2e/.
+    include: ["src/**/*.test.ts"],
   },
 })
