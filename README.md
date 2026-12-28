@@ -165,6 +165,19 @@ fly machine destroy <old machine id> --force
 
 The clone is a copy of the running machine, with the same image, settings and secrets, but it starts on the restored volume. Keep the old volume until the app looks right, then delete it with `fly volumes destroy <old volume id>`.
 
+## Limits
+
+It's built for me and a few coworkers. These are the trade-offs I chose, and what I'd change for many more people:
+
+- **One machine and one SQLite file.** It's simple and cheap, and the load is a few requests a minute. But if the machine or its volume fails, alarms stop until a restore, and up to a day of changes can be lost. For more people, I'd move to managed Postgres on two machines, or at least stream the database to storage with Litestream, so a restore loses seconds instead of a day.
+- **Background work runs inside the web server.** The nightly timetable refresh, the alarm check every minute and the heartbeat are threads in the same process. On two machines they'd all run twice, so they'd move to a single worker, or take a lock in the database first.
+- **iPhone only.** Shortcuts is the only way a server can set an iPhone alarm without an App Store app. Android would need its own app or an automation app like Tasker. A web app can send notifications, but it can't set an alarm.
+- **Notifications use ntfy topics.** A topic name works like a password: anyone who knows it can read what's sent to it. With more people, I'd send them through Web Push or a native app, tied to each person's device.
+- **The owner can see everyone's data.** Accounts, trips and schedules live in one file that whoever runs the server can open. That's fine among coworkers who know, and the Account tab says so, but a public service would need stricter access and a privacy policy.
+- **Dublin only, for now.** The timetables are standard GTFS, so another city would mostly need its own feed links. The live delays use the NTA's API and key.
+
 ## Data
 
 Timetables and live data come from the [National Transport Authority](https://www.transportforireland.ie/transitData/PT_Data.html), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This project isn't affiliated with the NTA, Dublin Bus or Luas.
+
+The code is under the [MIT License](LICENSE).
