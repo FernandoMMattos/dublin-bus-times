@@ -21,7 +21,7 @@ describe("getAddressStatus", () => {
   test("gives what has come to my address", async () => {
     const status = {
       has_address: true,
-      gmail_code: "123456789",
+      gmail_link: "https://mail-settings.google.com/mail/vf-abc",
       last_email_at: "2026-12-26T10:14:00Z",
       days_changed: 2,
     }

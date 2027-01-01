@@ -34,6 +34,7 @@ def init_db(conn: sqlite3.Connection) -> None:
     conn.execute(notify.SCHEMA)
     conn.execute(names.SCHEMA)
     conn.execute(inbound.SCHEMA)
+    inbound.link_not_code(conn)
     conn.execute(checkins.SCHEMA)
     for statement in uptime.SCHEMA:
         conn.execute(statement)

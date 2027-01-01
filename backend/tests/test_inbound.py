@@ -4,7 +4,8 @@ import pytest
 
 from app import inbound_routes
 from app.auth import create_user
-from app.inbound import address_with, gmail_code_in, new_email_key, user_for_address
+from app.db import init_db
+from app.inbound import address_with, confirm_link_in, new_email_key, user_for_address
 from app.notify import NotifyError, new_topic
 from app.schedule import DayPlan, get_days
 
@@ -26,9 +27,25 @@ Sales Assistant
 """
 BIZIMPLY = "Bizimply <no-reply@bizimply.com>"
 GMAIL = "Gmail Team <forwarding-noreply@google.com>"
-GMAIL_SUBJECT = (
-    "(#123456789) Gmail Forwarding Confirmation - Receive Mail from alex@example.com"
-)
+
+# Gmail's confirmation email, shortened, with made-up links.
+CONFIRM = "https://mail-settings.google.com/mail/vf-%5BAbC1_x-Y2%5D-zZ9"
+CANCEL = "https://mail-settings.google.com/mail/uf-%5BDeF3_q-R4%5D-zZ9"
+GMAIL_EMAIL = f"""alex@example.com has requested to automatically forward mail to your email
+address base+key@cloudmailin.net.
+
+To allow alex@example.com to automatically forward mail to your address,
+please click the link below to confirm the request:
+
+{CONFIRM}
+
+If you accidentally clicked the link, click this link to cancel this
+verification:
+{CANCEL}
+
+To learn more about why you might have received this message, please
+visit: http://support.google.com/mail/bin/answer.py?answer=184973.
+"""
 
 
 def address(key):
@@ -60,33 +77,52 @@ def test_a_new_key_turns_the_old_address_off(conn):
     assert user_for_address(conn, address(new)) == "me"
 
 
-def test_the_code_comes_from_gmails_subject():
-    assert gmail_code_in(GMAIL_SUBJECT, "") == "123456789"
+def test_the_confirm_link_comes_from_gmails_email():
+    assert confirm_link_in(GMAIL_EMAIL) == CONFIRM
 
 
-@pytest.mark.parametrize(
-    "body",
-    [
-        "Confirmation code: 123456789",
-        "Your confirmation code is 123456789.",
-        "<p>Confirmation code: <b>123456789</b></p>",
-    ],
-)
-def test_or_from_its_body(body):
-    subject = "(Gmail Forwarding Confirmation - Receive Mail from alex@example.com)"
-    assert gmail_code_in(subject, body) == "123456789"
+def test_the_cancel_link_is_never_taken():
+    assert confirm_link_in(f"Cancel: {CANCEL}\nConfirm: {CONFIRM}") == CONFIRM
+
+
+def test_the_link_ends_before_html_around_it():
+    assert confirm_link_in(f'<a href="{CONFIRM}">{CONFIRM}</a>') == CONFIRM
 
 
 @pytest.mark.parametrize(
     "body",
     [
         "Your schedule",
-        "Forward mail to base+1234567890abcdef@cloudmailin.net",
-        "Your code will expire in 24 hours",
+        CANCEL,
+        "http://mail-settings.google.com/mail/vf-abc",
+        "https://evil.example.com/mail/vf-abc",
+        "https://evilgoogle.com/mail/vf-abc",
+        "https://evil.example.com@mail-settings.google.com/mail/vf-abc",
+        "https://google.com.evil.example.com/mail/vf-abc",
     ],
 )
-def test_no_code_is_none(body):
-    assert gmail_code_in("Gmail Forwarding Confirmation", body) is None
+def test_only_a_google_confirm_link_is_taken(body):
+    assert confirm_link_in(body) is None
+
+
+def test_an_old_code_column_becomes_the_link_column(conn):
+    conn.execute("DROP TABLE email_keys")
+    conn.execute(
+        "CREATE TABLE email_keys (user_id TEXT PRIMARY KEY, key_hash TEXT NOT NULL"
+        " UNIQUE, gmail_code TEXT, last_email_at TEXT, days_changed INTEGER)"
+    )
+    conn.execute(
+        "INSERT INTO email_keys VALUES ('me', 'hash', '123456789', NULL, NULL)"
+    )
+
+    init_db(conn)
+    init_db(conn)
+
+    columns = [row[1] for row in conn.execute("PRAGMA table_info(email_keys)")]
+    assert "gmail_code" not in columns
+    assert conn.execute("SELECT user_id, gmail_link FROM email_keys").fetchall() == [
+        ("me", None)
+    ]
 
 
 # What CloudMailin posts
@@ -141,7 +177,7 @@ def post(
 
 def last_email(conn):
     return conn.execute(
-        "SELECT gmail_code, last_email_at, days_changed FROM email_keys"
+        "SELECT gmail_link, last_email_at, days_changed FROM email_keys"
     ).fetchone()
 
 
@@ -217,58 +253,36 @@ def test_an_unreadable_schedule_email_is_accepted_and_said(
     assert days_changed is None
 
 
-def test_gmails_confirmation_code_is_kept(cloudmailin, my_address, alerts, conn):
-    response = post(
-        cloudmailin,
-        my_address,
-        sender="Gmail Team <forwarding-noreply@google.com>",
-        subject=GMAIL_SUBJECT,
-        plain="Confirmation code: 123456789",
-    )
+def test_gmails_confirm_link_is_kept(cloudmailin, my_address, alerts, conn, caplog):
+    response = post(cloudmailin, my_address, sender=GMAIL, plain=GMAIL_EMAIL)
 
     assert response.status_code == 204
-    assert last_email(conn)[0] == "123456789"
+    assert last_email(conn)[0] == CONFIRM
     assert alerts == []
+    assert "me got a Gmail confirmation link" in caplog.text
+    assert CONFIRM not in caplog.text
 
 
-def test_the_code_is_kept_when_only_the_body_has_it(cloudmailin, my_address, conn):
-    # Gmail's subject left the code out in January 2027.
+def test_the_link_is_found_in_an_html_only_email(cloudmailin, my_address, conn):
     post(
         cloudmailin,
         my_address,
         sender=GMAIL,
-        subject="(Gmail Forwarding Confirmation - Receive Mail from alex@example.com)",
-        plain="Confirmation code: 123456789",
-    )
-
-    assert last_email(conn)[0] == "123456789"
-
-
-def test_the_code_is_found_in_an_html_only_email(cloudmailin, my_address, conn):
-    post(
-        cloudmailin,
-        my_address,
-        sender=GMAIL,
-        subject="Gmail Forwarding Confirmation",
         plain=None,
-        html="<p>Confirmation code: <b>123456789</b></p>",
+        html=f'<p>Confirm: <a href="{CONFIRM}">{CONFIRM}</a></p>',
     )
 
-    assert last_email(conn)[0] == "123456789"
+    assert last_email(conn)[0] == CONFIRM
 
 
-def test_a_gmail_email_without_a_code_is_logged(cloudmailin, my_address, conn, caplog):
+def test_a_gmail_email_without_a_link_is_logged(cloudmailin, my_address, conn, caplog):
     response = post(
-        cloudmailin,
-        my_address,
-        sender=GMAIL,
-        subject="Gmail Forwarding Confirmation",
-        plain="Alex Example wants to forward mail",
+        cloudmailin, my_address, sender=GMAIL, plain="Alex Example wants to forward"
     )
 
     assert response.status_code == 204
     assert last_email(conn)[0] is None
-    assert "me got an email from Gmail with no code in it" in caplog.text
+    assert "me got an email from Gmail with no link in it" in caplog.text
     assert "Alex" not in caplog.text
 
 
@@ -331,7 +345,7 @@ def test_no_address_yet(client):
     assert response.status_code == 200
     assert response.json() == {
         "has_address": False,
-        "gmail_code": None,
+        "gmail_link": None,
         "last_email_at": None,
         "days_changed": None,
     }
@@ -365,13 +379,13 @@ def test_no_address_without_the_base(client, conn):
 
 def test_the_status_shows_what_came(client, cloudmailin, base_address):
     address = client.post("/inbound/address").json()["address"]
-    post(cloudmailin, address, sender=GMAIL, subject=GMAIL_SUBJECT)
+    post(cloudmailin, address, sender=GMAIL, plain=GMAIL_EMAIL)
     post(cloudmailin, address)
 
     status = client.get("/inbound/address").json()
 
     assert status["has_address"] is True
-    assert status["gmail_code"] == "123456789"
+    assert status["gmail_link"] == CONFIRM
     assert status["last_email_at"].endswith("Z")
     assert status["days_changed"] == 2
 
@@ -380,13 +394,13 @@ def test_users_cannot_see_each_others_status(
     client, sign_in, cloudmailin, conn, base_address
 ):
     address = client.post("/inbound/address").json()["address"]
-    post(cloudmailin, address, sender=GMAIL, subject=GMAIL_SUBJECT)
+    post(cloudmailin, address, sender=GMAIL, plain=GMAIL_EMAIL)
     create_user(conn, "friend")
 
     status = sign_in("friend").get("/inbound/address").json()
 
     assert status["has_address"] is False
-    assert status["gmail_code"] is None
+    assert status["gmail_link"] is None
 
 
 def test_addresses_need_signing_in(anon_client, base_address):

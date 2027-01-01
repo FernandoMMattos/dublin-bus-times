@@ -4,7 +4,7 @@ import { request } from "../client/client"
 // server only keeps a hash of its key, so it's shown once, when it's made.
 export type AddressStatus = {
   has_address: boolean
-  gmail_code: string | null
+  gmail_link: string | null
   last_email_at: string | null
   days_changed: number | null
 }

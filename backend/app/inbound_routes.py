@@ -13,10 +13,10 @@ from pydantic import BaseModel, Field
 from app.deps import Db, User
 from app.inbound import (
     address_with,
+    confirm_link_in,
     email_status,
-    gmail_code_in,
     new_email_key,
-    save_gmail_code,
+    save_gmail_link,
     save_result,
     user_for_address,
 )
@@ -57,7 +57,6 @@ class Envelope(BaseModel):
 class Headers(BaseModel):
     # from is a Python keyword, so the field has another name.
     sender: str = Field(alias="from")
-    subject: str = ""
 
 
 class Email(BaseModel):
@@ -79,12 +78,11 @@ def receive_email(email: Email, db: Db) -> None:
 
     sender = email.headers.sender.lower()
     if GMAIL_FROM in sender:
-        body = email.plain or email.html or ""
-        if code := gmail_code_in(email.headers.subject, body):
-            save_gmail_code(db, user, code)
-            logger.info("%s got a Gmail forwarding code", user)
+        if link := confirm_link_in(email.plain or email.html or ""):
+            save_gmail_link(db, user, link)
+            logger.info("%s got a Gmail confirmation link", user)
         else:
-            logger.warning("%s got an email from Gmail with no code in it", user)
+            logger.warning("%s got an email from Gmail with no link in it", user)
     elif SCHEDULE_FROM in sender:
         read_schedule(db, user, email.plain or "")
     else:
@@ -129,7 +127,7 @@ def tell(db: sqlite3.Connection, user: str, message: str) -> None:
 
 class AddressStatus(BaseModel):
     has_address: bool
-    gmail_code: str | None = None
+    gmail_link: str | None = None
     last_email_at: datetime | None = None
     days_changed: int | None = None
 

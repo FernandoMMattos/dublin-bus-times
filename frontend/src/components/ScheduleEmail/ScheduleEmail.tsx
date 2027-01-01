@@ -58,7 +58,7 @@ export default function ScheduleEmail({ onUnauthorized, showToast }: Props) {
       // A new address starts with nothing come to it yet.
       setStatus({
         has_address: true,
-        gmail_code: null,
+        gmail_link: null,
         last_email_at: null,
         days_changed: null,
       })
@@ -77,14 +77,14 @@ export default function ScheduleEmail({ onUnauthorized, showToast }: Props) {
     if (sure) makeNewAddress()
   }
 
-  // Gmail's code comes a few seconds after you add the address, so this
+  // Gmail's link comes a few seconds after you add the address, so this
   // asks again without the Loading... screen hiding the address.
-  async function checkForCode() {
+  async function checkForLink() {
     setBusy(true)
     try {
       const latest = await getAddressStatus()
       setStatus(latest)
-      if (!latest.gmail_code) showToast("No code yet. Try again in a minute.")
+      if (!latest.gmail_link) showToast("No link yet. Try again in a minute.")
     } catch (error) {
       if (error instanceof UnauthorizedError) return onUnauthorized()
       showToast("Couldn't check. Try again.")
@@ -172,21 +172,28 @@ export default function ScheduleEmail({ onUnauthorized, showToast }: Props) {
             it? Make a new one below.
           </li>
           <li>
-            Gmail sends a code to your address. It shows up here:
-            {status.gmail_code ? (
-              <code className={styles.box}>{status.gmail_code}</code>
+            Gmail sends a link to your address to confirm. It shows up here:
+            {status.gmail_link ? (
+              <a
+                className={`primary ${styles.confirm}`}
+                href={status.gmail_link}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Confirm in Gmail
+              </a>
             ) : (
               <button
                 className={styles.small}
                 disabled={busy}
-                onClick={checkForCode}
+                onClick={checkForLink}
               >
-                {busy ? "Checking..." : "Check for the code"}
+                {busy ? "Checking..." : "Check for the link"}
               </button>
             )}
-            Type it into Gmail and click <strong>Verify</strong>. Leave{" "}
-            <strong>Disable forwarding</strong> on, so only the filter below
-            forwards anything.
+            Open it, and confirm if Google asks. Then reload Gmail's settings
+            and leave <strong>Disable forwarding</strong> on, so only the filter
+            below forwards anything.
           </li>
           <li>
             In Gmail's search bar, open the search options, put{" "}

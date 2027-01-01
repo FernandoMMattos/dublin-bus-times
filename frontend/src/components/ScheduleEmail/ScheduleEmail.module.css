@@ -38,6 +38,10 @@
   user-select: all;
 }
 
+.confirm {
+  margin: 8px 0;
+}
+
 .warning {
   margin: 0 0 16px;
   color: var(--orange);

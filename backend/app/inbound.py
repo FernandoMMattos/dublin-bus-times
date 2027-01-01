@@ -11,16 +11,24 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS email_keys (
     user_id TEXT PRIMARY KEY,
     key_hash TEXT NOT NULL UNIQUE,
-    gmail_code TEXT, -- from Gmail's forwarding confirmation, to show on the Account tab
+    gmail_link TEXT, -- from Gmail's forwarding confirmation, to show on the Account tab
     last_email_at TEXT,
     days_changed INTEGER -- by the last email, or NULL if it couldn't be read
 )"""
 
 # The key goes after a + in the address: base+key@cloudmailin.net
 KEY_IN_ADDRESS = re.compile(r"\+([0-9a-f]+)@")
-# Gmail's confirmation subject starts like (#123456789) Gmail Forwarding Confirmation
-CODE_IN_SUBJECT = re.compile(r"\(#(\d+)\)")
-CODE_IN_BODY = re.compile(r"code\D{0,20}(\d{6,})", re.IGNORECASE)
+CONFIRM_LINK = re.compile(r"https://[a-z.-]+\.google\.com/mail/vf-[\w%.~-]+")
+
+
+def link_not_code(conn: sqlite3.Connection) -> None:
+    columns = [row[1] for row in conn.execute("PRAGMA table_info(email_keys)")]
+    if "gmail_code" in columns:
+        with conn:
+            conn.execute(
+                "ALTER TABLE email_keys RENAME COLUMN gmail_code TO gmail_link"
+            )
+            conn.execute("UPDATE email_keys SET gmail_link = NULL")
 
 
 def new_email_key(conn: sqlite3.Connection, user_id: str) -> str:
@@ -32,7 +40,7 @@ def new_email_key(conn: sqlite3.Connection, user_id: str) -> str:
         conn.execute(
             """INSERT INTO email_keys (user_id, key_hash) VALUES (?, ?)
             ON CONFLICT (user_id) DO UPDATE SET key_hash = excluded.key_hash,
-            gmail_code = NULL, last_email_at = NULL, days_changed = NULL""",
+            gmail_link = NULL, last_email_at = NULL, days_changed = NULL""",
             (user_id, hash_token(key)),
         )
     return key
@@ -56,15 +64,15 @@ def user_for_address(conn: sqlite3.Connection, address: str) -> str | None:
     return row[0] if row else None
 
 
-def gmail_code_in(subject: str, body: str) -> str | None:
-    found = CODE_IN_SUBJECT.search(subject) or CODE_IN_BODY.search(body)
-    return found[1] if found else None
+def confirm_link_in(body: str) -> str | None:
+    found = CONFIRM_LINK.search(body)
+    return found[0] if found else None
 
 
-def save_gmail_code(conn: sqlite3.Connection, user_id: str, code: str) -> None:
+def save_gmail_link(conn: sqlite3.Connection, user_id: str, link: str) -> None:
     with conn:
         conn.execute(
-            "UPDATE email_keys SET gmail_code = ? WHERE user_id = ?", (code, user_id)
+            "UPDATE email_keys SET gmail_link = ? WHERE user_id = ?", (link, user_id)
         )
 
 
@@ -81,7 +89,7 @@ def save_result(
 
 @dataclass
 class EmailStatus:
-    gmail_code: str | None
+    gmail_link: str | None
     last_email_at: datetime | None
     days_changed: int | None
 
@@ -89,15 +97,15 @@ class EmailStatus:
 def email_status(conn: sqlite3.Connection, user_id: str) -> EmailStatus | None:
     """What has come to my address so far, or None if I haven't made one."""
     row = conn.execute(
-        "SELECT gmail_code, last_email_at, days_changed FROM email_keys"
+        "SELECT gmail_link, last_email_at, days_changed FROM email_keys"
         " WHERE user_id = ?",
         (user_id,),
     ).fetchone()
     if row is None:
         return None
-    gmail_code, last_email_at, days_changed = row
+    gmail_link, last_email_at, days_changed = row
     return EmailStatus(
-        gmail_code=gmail_code,
+        gmail_link=gmail_link,
         last_email_at=datetime.fromisoformat(last_email_at) if last_email_at else None,
         days_changed=days_changed,
     )
