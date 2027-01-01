@@ -25,6 +25,7 @@ Sales Assistant
 --------------------------------
 """
 BIZIMPLY = "Bizimply <no-reply@bizimply.com>"
+GMAIL = "Gmail Team <forwarding-noreply@google.com>"
 GMAIL_SUBJECT = (
     "(#123456789) Gmail Forwarding Confirmation - Receive Mail from alex@example.com"
 )
@@ -60,8 +61,32 @@ def test_a_new_key_turns_the_old_address_off(conn):
 
 
 def test_the_code_comes_from_gmails_subject():
-    assert gmail_code_in(GMAIL_SUBJECT) == "123456789"
-    assert gmail_code_in("Your schedule") is None
+    assert gmail_code_in(GMAIL_SUBJECT, "") == "123456789"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Confirmation code: 123456789",
+        "Your confirmation code is 123456789.",
+        "<p>Confirmation code: <b>123456789</b></p>",
+    ],
+)
+def test_or_from_its_body(body):
+    subject = "(Gmail Forwarding Confirmation - Receive Mail from alex@example.com)"
+    assert gmail_code_in(subject, body) == "123456789"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Your schedule",
+        "Forward mail to base+1234567890abcdef@cloudmailin.net",
+        "Your code will expire in 24 hours",
+    ],
+)
+def test_no_code_is_none(body):
+    assert gmail_code_in("Gmail Forwarding Confirmation", body) is None
 
 
 # What CloudMailin posts
@@ -94,14 +119,21 @@ def alerts(monkeypatch, conn):
     return sent
 
 
-def post(client, to, sender=BIZIMPLY, subject="Your Schedule", plain=SCHEDULE):
+def post(
+    client,
+    to,
+    sender=BIZIMPLY,
+    subject="Your Schedule",
+    plain=SCHEDULE,
+    html="<p>ignored</p>",
+):
     return client.post(
         "/inbound/email",
         json={
             "envelope": {"to": to, "from": "bounce@example.com"},
             "headers": {"from": sender, "subject": subject},
             "plain": plain,
-            "html": "<p>ignored</p>",
+            "html": html,
             "attachments": [],
         },
     )
@@ -199,6 +231,47 @@ def test_gmails_confirmation_code_is_kept(cloudmailin, my_address, alerts, conn)
     assert alerts == []
 
 
+def test_the_code_is_kept_when_only_the_body_has_it(cloudmailin, my_address, conn):
+    # Gmail's subject left the code out in January 2027.
+    post(
+        cloudmailin,
+        my_address,
+        sender=GMAIL,
+        subject="(Gmail Forwarding Confirmation - Receive Mail from alex@example.com)",
+        plain="Confirmation code: 123456789",
+    )
+
+    assert last_email(conn)[0] == "123456789"
+
+
+def test_the_code_is_found_in_an_html_only_email(cloudmailin, my_address, conn):
+    post(
+        cloudmailin,
+        my_address,
+        sender=GMAIL,
+        subject="Gmail Forwarding Confirmation",
+        plain=None,
+        html="<p>Confirmation code: <b>123456789</b></p>",
+    )
+
+    assert last_email(conn)[0] == "123456789"
+
+
+def test_a_gmail_email_without_a_code_is_logged(cloudmailin, my_address, conn, caplog):
+    response = post(
+        cloudmailin,
+        my_address,
+        sender=GMAIL,
+        subject="Gmail Forwarding Confirmation",
+        plain="Alex Example wants to forward mail",
+    )
+
+    assert response.status_code == 204
+    assert last_email(conn)[0] is None
+    assert "me got an email from Gmail with no code in it" in caplog.text
+    assert "Alex" not in caplog.text
+
+
 def test_other_emails_are_accepted_and_ignored(cloudmailin, my_address, alerts, conn):
     response = post(cloudmailin, my_address, sender="someone@example.com")
 
@@ -241,7 +314,6 @@ def test_the_logs_never_have_the_emails_text(cloudmailin, my_address, caplog):
 # The Account tab
 
 BASE = "base@cloudmailin.net"
-GMAIL = "Gmail Team <forwarding-noreply@google.com>"
 
 
 @pytest.fixture

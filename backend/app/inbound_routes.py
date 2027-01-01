@@ -66,6 +66,7 @@ class Email(BaseModel):
     envelope: Envelope
     headers: Headers
     plain: str | None = None
+    html: str | None = None
 
 
 @router.post("/email", status_code=204, dependencies=[Depends(from_cloudmailin)])
@@ -77,9 +78,13 @@ def receive_email(email: Email, db: Db) -> None:
         raise HTTPException(status_code=404, detail="unknown address")
 
     sender = email.headers.sender.lower()
-    if GMAIL_FROM in sender and (code := gmail_code_in(email.headers.subject)):
-        save_gmail_code(db, user, code)
-        logger.info("%s got a Gmail forwarding code", user)
+    if GMAIL_FROM in sender:
+        body = email.plain or email.html or ""
+        if code := gmail_code_in(email.headers.subject, body):
+            save_gmail_code(db, user, code)
+            logger.info("%s got a Gmail forwarding code", user)
+        else:
+            logger.warning("%s got an email from Gmail with no code in it", user)
     elif SCHEDULE_FROM in sender:
         read_schedule(db, user, email.plain or "")
     else:

@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS email_keys (
 # The key goes after a + in the address: base+key@cloudmailin.net
 KEY_IN_ADDRESS = re.compile(r"\+([0-9a-f]+)@")
 # Gmail's confirmation subject starts like (#123456789) Gmail Forwarding Confirmation
-GMAIL_CODE = re.compile(r"\(#(\d+)\)")
+CODE_IN_SUBJECT = re.compile(r"\(#(\d+)\)")
+CODE_IN_BODY = re.compile(r"code\D{0,20}(\d{6,})", re.IGNORECASE)
 
 
 def new_email_key(conn: sqlite3.Connection, user_id: str) -> str:
@@ -55,8 +56,8 @@ def user_for_address(conn: sqlite3.Connection, address: str) -> str | None:
     return row[0] if row else None
 
 
-def gmail_code_in(subject: str) -> str | None:
-    found = GMAIL_CODE.search(subject)
+def gmail_code_in(subject: str, body: str) -> str | None:
+    found = CODE_IN_SUBJECT.search(subject) or CODE_IN_BODY.search(body)
     return found[1] if found else None
 
 
